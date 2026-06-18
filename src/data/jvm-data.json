@@ -13,49 +13,31 @@
     "id": "jdkVersion",
     "children": [
       {
-        "value": "6/7"
-      },
-      {
         "value": "8"
-      },
-      {
-        "value": "9"
-      },
-      {
-        "value": "10"
       },
       {
         "value": "11 (LTS)"
       },
       {
-        "value": "12"
-      },
-      {
-        "value": "13"
-      },
-      {
-        "value": "14"
-      },
-      {
-        "value": "15"
-      },
-      {
-        "value": "16"
-      },
-      {
         "value": "17 (LTS)"
       },
       {
-        "value": "18"
-      },
-      {
-        "value": "19"
-      },
-      {
-        "value": "20"
-      },
-      {
         "value": "21 (LTS)"
+      },
+      {
+        "value": "22"
+      },
+      {
+        "value": "23"
+      },
+      {
+        "value": "24"
+      },
+      {
+        "value": "25 (LTS)"
+      },
+      {
+        "value": "26"
       }
     ],
     "tooltip": "JDK Version"
@@ -222,6 +204,13 @@
         "value": "--enable-preview",
         "tooltip": "Enable preview language features",
         "minVersion": 12
+      },
+      {
+        "id": "compactObjectHeaders",
+        "text": "Enable Compact Object Headers",
+        "value": "-XX:+UseCompactObjectHeaders",
+        "tooltip": "Reduces object headers from 96-128 bits to 64 bits for lower memory footprint",
+        "minVersion": 25
       }
     ]
   },
@@ -295,8 +284,9 @@
             "id": "zgcGenerational",
             "text": "Enable Generational ZGC",
             "value": "-XX:+ZGenerational",
-            "tooltip": "Enable generational collection in ZGC",
-            "minVersion": 17
+            "tooltip": "Enable generational collection in ZGC (not needed in JDK 23+, removed in JDK 24)",
+            "minVersion": 17,
+            "maxVersion": 22
           }
         ]
       },
@@ -310,7 +300,7 @@
             "id": "shenandoahGCMode",
             "text": "Shenandoah GC Mode",
             "value": "-XX:ShenandoahGCMode=",
-            "tooltip": "Set Shenandoah GC mode (passive,adaptive,aggressive)"
+            "tooltip": "Set Shenandoah GC mode (passive,adaptive,aggressive,generational). Generational mode is production-ready in JDK 25+"
           },
           {
             "id": "shenandoahGuaranteedGCInterval",
@@ -372,7 +362,7 @@
     "maxMetaSpace": "-XX:MaxMetaspaceSize=",
     "g1": "-XX:+UseG1GC",
     "cms": "-XX:+UseConcMarkSweepGC",
-    "parallel": "-XX:+UseParNewGC -XX:+UseConcMarkSweepGC",
+    "parallel": "-XX:+UseParallelGC",
     "zgc": "-XX:+UseZGC",
     "shenandoah": "-XX:+UseShenandoahGC",
     "printGCDetails": "-Xlog:gc*",

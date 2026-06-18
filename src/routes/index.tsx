@@ -26,17 +26,17 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "A modern visual configurator for JVM flags: heap, garbage collector, debugging and performance tuning across JDK 6 through 21.",
+          "A modern visual configurator for JVM flags: heap, garbage collector, debugging and performance tuning across JDK 8 through 26.",
       },
       { name: "keywords", content: "JVM flags, Java options, JVM tuning, JDK, garbage collector, heap size, G1, ZGC, Java performance" },
       { property: "og:title", content: "JVM Options Configurator" },
       {
         property: "og:description",
-        content: "Build tuned JVM flags visually across JDK 6 through 21.",
+        content: "Build tuned JVM flags visually across JDK 8 through 26.",
       },
       { property: "og:url", content: "https://jvmconfig.in/" },
       { name: "twitter:title", content: "JVM Options Configurator" },
-      { name: "twitter:description", content: "Build tuned JVM flags visually across JDK 6 through 21." },
+      { name: "twitter:description", content: "Build tuned JVM flags visually across JDK 8 through 26." },
     ],
     links: [
       { rel: "canonical", href: "https://jvmconfig.in/" },
@@ -49,7 +49,7 @@ export const Route = createFileRoute("/")({
           "@type": "WebApplication",
           name: "JVM Options Configurator",
           description:
-            "A modern visual configurator for JVM flags: heap, garbage collector, debugging and performance tuning across JDK 6 through 21.",
+            "A modern visual configurator for JVM flags: heap, garbage collector, debugging and performance tuning across JDK 8 through 26.",
           url: "https://jvmconfig.in/",
           applicationCategory: "DeveloperApplication",
           operatingSystem: "Any",
@@ -79,6 +79,7 @@ interface GcSubOption {
   value: string;
   tooltip?: string;
   minVersion?: number;
+  maxVersion?: number;
 }
 
 interface GarbageCollectorDef {
@@ -134,7 +135,7 @@ type JvmState = Record<string, any>;
 const memUnits = ["", "k", "m", "g"];
 
 const DEFAULT_STATE: JvmState = {
-  JDKVersion: "17 (LTS)",
+  JDKVersion: "21 (LTS)",
   heapSizeSelect: "m",
   permSizeSelect: "m",
   metaSpaceSelect: "m",
@@ -196,7 +197,11 @@ function buildFlags(state: JvmState): string {
         if (cfg[gc]) parts.push(cfg[gc]);
         (gcDef.options || []).forEach((opt) => {
           const val = state[opt.id];
-          if (val) parts.push(opt.value + val);
+          if (!val) return;
+          if (opt.minVersion && baseVersion < opt.minVersion) return;
+          if (opt.maxVersion && baseVersion > opt.maxVersion) return;
+          if (typeof val === "boolean") parts.push(opt.value);
+          else parts.push(opt.value + val);
         });
       }
     }
@@ -298,7 +303,7 @@ function Index() {
             </div>
             <div className="leading-tight">
               <div className="text-sm font-semibold tracking-tight">JVM Configurator</div>
-              <div className="text-xs text-muted-foreground font-mono">v2 · jdk 6 → 21</div>
+              <div className="text-xs text-muted-foreground font-mono">v2 · jdk 8 → 26</div>
             </div>
           </div>
           <div className="hidden sm:flex items-center gap-2">
@@ -362,7 +367,7 @@ function Index() {
           </h1>
           <p className="mt-4 text-muted-foreground text-base sm:text-lg">
             Configure heap, garbage collector, debugging and performance options for
-            JDK 6 through 21 — and copy the result straight into your run script.
+            JDK 8 through 26 — and copy the result straight into your run script.
           </p>
         </section>
 
@@ -460,7 +465,7 @@ function Index() {
                         </div>
                         <div className="grid sm:grid-cols-2 gap-3">
                           {gc.options
-                            .filter((o) => (!o.minVersion || baseVersion >= o.minVersion))
+                            .filter((o) => (!o.minVersion || baseVersion >= o.minVersion) && (!o.maxVersion || baseVersion <= o.maxVersion))
                             .map((opt) => (
                               <Field key={opt.id} label={opt.text} hint={opt.value}>
                                 {opt.id === "zgcGenerational" ? (
