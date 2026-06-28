@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://sparkle-analyze-design.lovable.app/sitemap.xml
+Sitemap: https://jvmconfig.in/sitemap.xml
