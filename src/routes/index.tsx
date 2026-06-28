@@ -1,7 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Coffee, Copy, Download, Cpu, Bug, Gauge, Settings2, MemoryStick, Check, Github, RotateCcw } from "lucide-react";
-import _rawData from "@/data/jvm-data.json";
+import {
+  data,
+  DEFAULT_STATE,
+  encodeState,
+  decodeState,
+  parseBaseVersion,
+  buildFlags,
+  type OptionGroup,
+  type JvmState,
+} from "@/lib/jvm";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,169 +71,7 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-/** Data model types for jvm-data.json */
-interface JvmFlagOption {
-  id: string;
-  text: string;
-  value: string;
-  tooltip?: string;
-  legacyValue?: string;
-  minVersion?: number;
-  maxVersion?: number;
-}
-
-interface GcSubOption {
-  id: string;
-  text: string;
-  value: string;
-  tooltip?: string;
-  minVersion?: number;
-  maxVersion?: number;
-}
-
-interface GarbageCollectorDef {
-  id: string;
-  value: string;
-  text: string;
-  minVersion?: number;
-  maxVersion?: number;
-  optionsTitle?: string;
-  options?: GcSubOption[];
-}
-
-interface OptionGroup {
-  id: string;
-  children: JvmFlagOption[];
-}
-
-interface JvmData {
-  JVMVendor: {
-    id: string;
-    children: { value: string; disabled?: boolean }[];
-    tooltip: string;
-  };
-  JDKVersion: {
-    id: string;
-    children: { value: string }[];
-    tooltip: string;
-  };
-  debugging: OptionGroup;
-  performance: OptionGroup;
-  garbageCollector: {
-    id: string;
-    text: string;
-    children: GarbageCollectorDef[];
-  };
-  additional: {
-    id: string;
-    text: string;
-    children: { id: string; value: string | number; text: string }[];
-  };
-  configuration: Record<string, string>;
-}
-
-const data = _rawData as unknown as JvmData;
-const cfg = data.configuration;
-
 const GITHUB_REPO_URL = "https://github.com/sachin-handiekar/jvmconfig";
-
-// State values are heterogeneous (strings for inputs, booleans for checkboxes).
-// A fully discriminated union per key is impractical given the data-driven nature.
-type JvmState = Record<string, any>;
-
-const memUnits = ["", "k", "m", "g"];
-
-const DEFAULT_STATE: JvmState = {
-  JDKVersion: "21 (LTS)",
-  heapSizeSelect: "m",
-  permSizeSelect: "m",
-  metaSpaceSelect: "m",
-  garbageCollector: "g1",
-};
-
-function encodeState(state: JvmState): string {
-  const trimmed: JvmState = {};
-  for (const [k, v] of Object.entries(state)) {
-    if (v === "" || v == null || v === false) continue;
-    if (DEFAULT_STATE[k] === v) continue;
-    trimmed[k] = v;
-  }
-  return Object.keys(trimmed).length
-    ? btoa(unescape(encodeURIComponent(JSON.stringify(trimmed))))
-    : "";
-}
-
-function decodeState(raw: string | null): JvmState | null {
-  if (!raw) return null;
-  try {
-    return JSON.parse(decodeURIComponent(escape(atob(raw))));
-  } catch {
-    return null;
-  }
-}
-
-function parseBaseVersion(v: string) {
-  return parseInt(v.split(/[\s/]/)[0], 10);
-}
-
-function buildFlags(state: JvmState): string {
-  const baseVersion = parseBaseVersion(state.JDKVersion || "8");
-  const usePerm = baseVersion <= 7;
-  const useMeta = baseVersion >= 8;
-
-  const parts: string[] = [];
-
-  if (state.minHeapSize) parts.push(cfg.minHeapSize + state.minHeapSize + (state.heapSizeSelect || ""));
-  if (state.maxHeapSize) parts.push(cfg.maxHeapSize + state.maxHeapSize + (state.heapSizeSelect || ""));
-
-  if (usePerm) {
-    if (state.defaultPermSize) parts.push(cfg.defaultPermSize + state.defaultPermSize + (state.permSizeSelect || ""));
-    if (state.maxPermSize) parts.push(cfg.maxPermSize + state.maxPermSize + (state.permSizeSelect || ""));
-  } else if (useMeta) {
-    if (state.defaultMetaSpace) parts.push(cfg.defaultMetaspace + state.defaultMetaSpace + (state.metaSpaceSelect || ""));
-    if (state.maxMetaSpace) parts.push(cfg.maxMetaSpace + state.maxMetaSpace + (state.metaSpaceSelect || ""));
-  }
-
-  // GC
-  const gc = state.garbageCollector;
-  if (gc && gc !== "default") {
-    const gcDef = data.garbageCollector.children.find((c) => c.id === gc);
-    if (gcDef) {
-      const versionOk =
-        (!gcDef.minVersion || baseVersion >= gcDef.minVersion) &&
-        (!gcDef.maxVersion || baseVersion <= gcDef.maxVersion);
-      if (versionOk) {
-        if (cfg[gc]) parts.push(cfg[gc]);
-        (gcDef.options || []).forEach((opt) => {
-          const val = state[opt.id];
-          if (!val) return;
-          if (opt.minVersion && baseVersion < opt.minVersion) return;
-          if (opt.maxVersion && baseVersion > opt.maxVersion) return;
-          if (typeof val === "boolean") parts.push(opt.value);
-          else parts.push(opt.value + val);
-        });
-      }
-    }
-  }
-
-  // Debugging + Performance checkboxes
-  const visit = (group: OptionGroup) => {
-    group.children.forEach((c) => {
-      if (!state[c.id]) return;
-      if (c.minVersion && baseVersion < c.minVersion) return;
-      if (c.maxVersion && baseVersion > c.maxVersion) return;
-      parts.push(c.legacyValue && baseVersion < (c.minVersion ?? 9) ? c.legacyValue : c.value);
-    });
-  };
-  visit(data.debugging);
-  visit(data.performance);
-
-  if (state.additional !== "" && state.additional !== undefined && state.additional !== null) {
-    parts.push(cfg.hashCodeAlgo + state.additional);
-  }
-
-  return `-server ${parts.filter(Boolean).join(" ")}`.trim();
-}
 
 function Index() {
   const [state, setState] = useState<JvmState>(() => {
