@@ -1,3 +1,135 @@
-# jvmConfig
+<div align="center">
 
-A JVM config tool which allows us to see the various flags/parameters used in changing the behaviour, debugging and many more features within the JVM.
+# ☕ jvmConfig
+
+### A modern, visual configurator for JVM flags — heap, garbage collector, debugging & performance tuning across **JDK 8 → 26**.
+
+[![Live](https://img.shields.io/badge/live-jvmconfig.in-ea580c?style=flat-square&logo=netlify&logoColor=white)](https://jvmconfig.in)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](https://github.com/sachin-handiekar/jvmconfig/pulls)
+
+[![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![TanStack Start](https://img.shields.io/badge/TanStack-Start-FF4154?style=flat-square&logo=react-query&logoColor=white)](https://tanstack.com/start)
+[![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Deployed on Netlify](https://img.shields.io/badge/Netlify-deployed-00C7B7?style=flat-square&logo=netlify&logoColor=white)](https://www.netlify.com)
+
+**[🌐 Try it live → jvmconfig.in](https://jvmconfig.in)**
+
+</div>
+
+---
+
+## ✨ Overview
+
+`jvmConfig` turns the sprawl of JVM command-line flags into a clean, point-and-click interface. Pick your JDK version, dial in heap and metaspace sizes, choose a garbage collector, toggle debugging and performance options — and copy a ready-to-run `-server …` argument string straight into your launch script.
+
+Version-incompatible options are **hidden automatically** based on the JDK you select, so you only ever see flags that actually apply to your runtime.
+
+## 🚀 Features
+
+- **🎛️ Visual flag builder** — configure heap, metaspace/perm gen, GC, debugging and performance options without grep-ing the docs.
+- **🧬 JDK-aware** — supports **JDK 8, 11, 17, 21, 25 (LTS)** and interim releases **22, 23, 24, 26**; incompatible flags are filtered out per version.
+- **♻️ Garbage collectors** — G1, ZGC (incl. generational), and more, with collector-specific sub-options.
+- **⚡ Live output** — the flag string updates as you type, with an argument count and syntax highlighting.
+- **🔗 Shareable configs** — your selection is encoded into the URL (`?c=…`), so you can bookmark or share a tuned config.
+- **📋 Copy & download** — one-click copy (`⌘/Ctrl + Shift + C`) or download as `jvm-config.txt`.
+- **🌗 Light / dark / system theme** — with no flash of the wrong theme on load.
+- **📱 Responsive & accessible** — keyboard shortcuts, ARIA live regions, and a mobile-friendly layout.
+
+## 🧱 Tech Stack
+
+| Layer        | Technology |
+| ------------ | ---------- |
+| Framework    | [TanStack Start](https://tanstack.com/start) + [TanStack Router](https://tanstack.com/router) |
+| UI library   | [React 19](https://react.dev) + [TypeScript](https://www.typescriptlang.org) |
+| Styling      | [Tailwind CSS 4](https://tailwindcss.com) + [shadcn/ui](https://ui.shadcn.com) (Radix primitives) |
+| Build tool   | [Vite 8](https://vite.dev) |
+| Icons        | [lucide-react](https://lucide.dev) |
+| Validation   | [Zod](https://zod.dev) |
+| Hosting      | [Netlify](https://www.netlify.com) (SSR via `@netlify/vite-plugin-tanstack-start`) |
+
+## 🏁 Getting Started
+
+### Prerequisites
+
+- **Node.js 22+** (Node 22 is used for production builds)
+- **npm** (or `bun` — a `bun.lock` is committed)
+
+### Installation
+
+```bash
+# Clone the repository
+git clone https://github.com/sachin-handiekar/jvmconfig.git
+cd jvmconfig
+
+# Install dependencies
+npm install
+
+# Start the dev server
+npm run dev
+```
+
+The app will be available at **http://localhost:3000**.
+
+### Available Scripts
+
+| Script              | Description |
+| ------------------- | ----------- |
+| `npm run dev`       | Start the local development server |
+| `npm run build`     | Production build (output in `dist/`) |
+| `npm run build:dev` | Build in development mode |
+| `npm run preview`   | Preview the production build locally |
+| `npm run lint`      | Run ESLint |
+| `npm run format`    | Format the codebase with Prettier |
+
+## 📂 Project Structure
+
+```
+jvmconfig/
+├── src/
+│   ├── data/
+│   │   └── jvm-data.json      # Single source of truth: all flags, GCs, versions
+│   ├── components/
+│   │   ├── ui/                # shadcn/ui components
+│   │   ├── theme-provider.tsx
+│   │   └── theme-toggle.tsx
+│   ├── routes/
+│   │   ├── __root.tsx         # Root layout, <head>, error & 404 boundaries
+│   │   ├── index.tsx          # Main configurator UI + flag-building logic
+│   │   └── sitemap[.]xml.ts   # Dynamic sitemap
+│   ├── lib/                   # Utilities & helpers
+│   ├── router.tsx             # Router setup
+│   └── styles.css             # Tailwind entry + theme tokens
+├── public/                    # Static assets (robots.txt, …)
+├── netlify.toml               # Netlify build configuration
+└── vite.config.ts             # Vite + TanStack Start + Netlify plugins
+```
+
+## 🔧 How It Works
+
+All flag definitions live in **`src/data/jvm-data.json`** — vendors, JDK versions, garbage collectors, and option groups, each annotated with optional `minVersion` / `maxVersion` (and `legacyValue` for pre-JDK 9 syntax). The UI in `src/routes/index.tsx` reads this data, filters options against the selected JDK, and assembles the final argument string in `buildFlags()`.
+
+> **Want to add a flag?** In most cases you only need to edit `jvm-data.json` — no component changes required.
+
+## 🤝 Contributing
+
+Contributions are welcome! To add or correct a JVM option:
+
+1. Fork the repo and create a branch (`git checkout -b feat/my-flag`).
+2. Edit `src/data/jvm-data.json` (add `minVersion`/`maxVersion` where relevant).
+3. Run `npm run lint` and verify locally with `npm run dev`.
+4. Commit and open a Pull Request.
+
+## 📄 License
+
+Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for details.
+
+---
+
+<div align="center">
+
+Developed with ❤️ by **[Sachin Handiekar](https://github.com/sachin-handiekar)**
+
+</div>
