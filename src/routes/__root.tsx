@@ -89,7 +89,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "JVM Options Configurator" },
       { name: "description", content: "A modern visual configurator for JVM flags across JDK 8 through 26." },
-      { name: "author", content: "Sachin Handiekar" },
       { property: "og:title", content: "JVM Options Configurator" },
       { property: "og:description", content: "Build tuned JVM flags visually across JDK 8 through 26." },
       { property: "og:type", content: "website" },
