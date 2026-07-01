@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Coffee, Copy, Download, Cpu, Bug, Gauge, Settings2, MemoryStick, Check, Github, RotateCcw } from "lucide-react";
+import { Coffee, Copy, Download, Cpu, Bug, Gauge, Settings2, MemoryStick, Check, RotateCcw } from "lucide-react";
 import {
   data,
   DEFAULT_STATE,
@@ -63,15 +63,12 @@ export const Route = createFileRoute("/")({
           applicationCategory: "DeveloperApplication",
           operatingSystem: "Any",
           offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-          author: { "@type": "Person", name: "Sachin Handiekar" },
         }),
       },
     ],
   }),
   component: Index,
 });
-
-const GITHUB_REPO_URL = "https://github.com/sachin-handiekar/jvmconfig";
 
 function Index() {
   const [state, setState] = useState<JvmState>(() => {
@@ -164,16 +161,6 @@ function Index() {
               <RotateCcw className="h-4 w-4" />
               <span className="hidden lg:inline">Reset</span>
             </Button>
-            <a
-              href={GITHUB_REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border/80 bg-background px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              title="Clone on GitHub"
-            >
-              <Github className="h-4 w-4" />
-              <span className="hidden lg:inline">Clone on GitHub</span>
-            </a>
             <ThemeToggle />
           </div>
           <div className="flex sm:hidden items-center gap-2">
@@ -187,16 +174,6 @@ function Index() {
             >
               <RotateCcw className="h-4 w-4" />
             </Button>
-            <a
-              href={GITHUB_REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border/80 bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              aria-label="Clone on GitHub"
-              title="Clone on GitHub"
-            >
-              <Github className="h-4 w-4" />
-            </a>
             <ThemeToggle />
           </div>
         </div>
@@ -403,13 +380,6 @@ function Index() {
           </aside>
         </div>
 
-        <footer className="mt-16 pt-6 border-t border-border/60 text-xs text-muted-foreground grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
-          <div className="hidden sm:block"></div>
-          <div className="text-center">
-            <span>Developed with ❤️ by Sachin Handiekar</span>
-          </div>
-          <div className="hidden sm:block"></div>
-        </footer>
       </div>
     </main>
   );

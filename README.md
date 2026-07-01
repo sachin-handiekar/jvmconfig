@@ -130,6 +130,6 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for details.
 
 <div align="center">
 
-Developed with ❤️ by **[Sachin Handiekar](https://github.com/sachin-handiekar)**
+Developed with ❤️ by the jvmconfig contributors
 
 </div>
