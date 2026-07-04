@@ -31,7 +31,8 @@ Version-incompatible options are **hidden automatically** based on the JDK you s
 
 - **🎛️ Visual flag builder** — configure heap, metaspace/perm gen, GC, debugging and performance options without grep-ing the docs.
 - **🧬 JDK-aware** — supports **JDK 8, 11, 17, 21, 25 (LTS)** and interim releases **22, 23, 24, 26**; incompatible flags are filtered out per version.
-- **♻️ Garbage collectors** — G1, ZGC (incl. generational), and more, with collector-specific sub-options.
+- **♻️ Garbage collectors** — G1, ZGC (incl. generational), Shenandoah, Parallel, Serial, Epsilon and CMS, with collector-specific sub-options; experimental collectors automatically get `-XX:+UnlockExperimentalVMOptions`, and vendor-unavailable collectors (e.g. Shenandoah on Oracle JDK) are hidden.
+- **📦 Container-aware** — `-XX:MaxRAMPercentage` / `InitialRAMPercentage` / `ActiveProcessorCount` for sizing the JVM from container limits (JDK 10+).
 - **⚡ Live output** — the flag string updates as you type, with an argument count and syntax highlighting.
 - **🔗 Shareable configs** — your selection is encoded into the URL (`?c=…`), so you can bookmark or share a tuned config.
 - **📋 Copy & download** — one-click copy (`⌘/Ctrl + Shift + C`) or download as `jvm-config.txt`.

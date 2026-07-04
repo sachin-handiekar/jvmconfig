@@ -3,11 +3,15 @@
     "id": "jvmVendor",
     "children": [
       {
-        "value": "Oracle",
+        "value": "OpenJDK",
+        "disabled": false
+      },
+      {
+        "value": "Oracle JDK",
         "disabled": false
       }
     ],
-    "tooltip": "JVM Vendor"
+    "tooltip": "JDK distribution (OpenJDK covers Temurin, Corretto, Zulu, Red Hat and other OpenJDK builds)"
   },
   "JDKVersion": {
     "id": "jdkVersion",
@@ -132,6 +136,18 @@
         "tooltip": "Print java.util.concurrent locks in thread dump"
       },
       {
+        "id": "exitOnOOMemory",
+        "text": "Exit JVM on OutOfMemoryError",
+        "value": "-XX:+ExitOnOutOfMemoryError",
+        "tooltip": "Terminate the JVM on the first OutOfMemoryError so the orchestrator can restart it cleanly (JDK 8u92+)"
+      },
+      {
+        "id": "nativeMemoryTracking",
+        "text": "Enable Native Memory Tracking",
+        "value": "-XX:NativeMemoryTracking=summary",
+        "tooltip": "Track native (off-heap) memory usage; inspect with jcmd <pid> VM.native_memory (use =detail for per-call-site data; adds 5-10% overhead)"
+      },
+      {
         "id": "jfrStartFlight",
         "text": "Start Flight Recorder",
         "value": "-XX:StartFlightRecording=duration=60s,filename=recording.jfr",
@@ -207,6 +223,11 @@
         "text": "Parallel (throughput)"
       },
       {
+        "id": "serial",
+        "value": "serial",
+        "text": "Serial (small heaps, single core)"
+      },
+      {
         "id": "g1",
         "value": "g1",
         "text": "G1 (low pause)",
@@ -272,11 +293,19 @@
         ]
       },
       {
+        "id": "epsilon",
+        "value": "epsilon",
+        "text": "Epsilon (no-op, testing only)",
+        "minVersion": 11,
+        "experimental": true
+      },
+      {
         "id": "shenandoah",
         "value": "shenandoah",
         "text": "Shenandoah (ultra-low pause)",
         "minVersion": 12,
         "experimentalUntil": 14,
+        "excludedVendors": ["Oracle JDK"],
         "options": [
           {
             "id": "shenandoahGCMode",
@@ -340,10 +369,15 @@
     "maxHeapSize": "-Xmx",
     "defaultMetaspace": "-XX:MetaspaceSize=",
     "maxMetaSpace": "-XX:MaxMetaspaceSize=",
+    "initialRAMPercentage": "-XX:InitialRAMPercentage=",
+    "maxRAMPercentage": "-XX:MaxRAMPercentage=",
+    "activeProcessorCount": "-XX:ActiveProcessorCount=",
     "g1": "-XX:+UseG1GC",
     "cms": "-XX:+UseConcMarkSweepGC",
     "parallel": "-XX:+UseParallelGC",
+    "serial": "-XX:+UseSerialGC",
     "zgc": "-XX:+UseZGC",
+    "epsilon": "-XX:+UseEpsilonGC",
     "shenandoah": "-XX:+UseShenandoahGC",
     "hashCodeAlgo": "-XX:hashCode="
   }

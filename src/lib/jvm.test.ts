@@ -243,3 +243,61 @@ describe("encodeState / decodeState", () => {
     expect(decodeState(encodeRaw(["not", "an", "object"]))).toBeNull();
   });
 });
+
+describe("buildFlags — Serial / Epsilon collectors", () => {
+  it("emits Serial GC on any JDK", () => {
+    expect(flags({ JDKVersion: "8", garbageCollector: "serial" })).toBe("-XX:+UseSerialGC");
+  });
+
+  it("always pairs Epsilon with the experimental unlock (JEP 318)", () => {
+    expect(flags({ JDKVersion: "21 (LTS)", garbageCollector: "epsilon" })).toBe(
+      "-XX:+UnlockExperimentalVMOptions -XX:+UseEpsilonGC",
+    );
+    expect(flags({ JDKVersion: "8", garbageCollector: "epsilon" })).toBe("");
+  });
+});
+
+describe("buildFlags — vendor awareness", () => {
+  it("omits Shenandoah on Oracle JDK (not shipped in Oracle builds)", () => {
+    expect(
+      flags({ JDKVersion: "21 (LTS)", JVMVendor: "Oracle JDK", garbageCollector: "shenandoah" }),
+    ).toBe("");
+  });
+
+  it("emits Shenandoah for OpenJDK builds (explicit and default vendor)", () => {
+    expect(
+      flags({ JDKVersion: "21 (LTS)", JVMVendor: "OpenJDK", garbageCollector: "shenandoah" }),
+    ).toBe("-XX:+UseShenandoahGC");
+    expect(flags({ JDKVersion: "21 (LTS)", garbageCollector: "shenandoah" })).toBe(
+      "-XX:+UseShenandoahGC",
+    );
+  });
+});
+
+describe("buildFlags — container-aware sizing", () => {
+  it("emits RAM percentages on JDK 10+", () => {
+    expect(
+      flags({ JDKVersion: "17 (LTS)", maxRAMPercentage: "75.0", initialRAMPercentage: "25.0" }),
+    ).toBe("-XX:InitialRAMPercentage=25.0 -XX:MaxRAMPercentage=75.0");
+  });
+
+  it("suppresses RAM percentages on JDK 8 (flag needs JDK 10+ / 8u191)", () => {
+    expect(flags({ JDKVersion: "8", maxRAMPercentage: "75.0" })).toBe("");
+  });
+
+  it("emits ActiveProcessorCount on all versions", () => {
+    expect(flags({ JDKVersion: "8", activeProcessorCount: "2" })).toBe(
+      "-XX:ActiveProcessorCount=2",
+    );
+  });
+
+  it("round-trips container values through share links and rejects junk", () => {
+    expect(decodeState(encodeRaw({ maxRAMPercentage: "75.0" }))).toEqual({
+      maxRAMPercentage: "75.0",
+    });
+    expect(decodeState(encodeRaw({ maxRAMPercentage: "75.0; rm -rf /" }))).toEqual({});
+    expect(decodeState(encodeRaw({ activeProcessorCount: "2" }))).toEqual({
+      activeProcessorCount: "2",
+    });
+  });
+});

@@ -106,3 +106,28 @@ describe("structural invariants", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 });
+
+describe("vendor and additional collector contracts", () => {
+  it("Epsilon requires JDK 11+ (JEP 318) and is permanently experimental", () => {
+    expect(gcById.epsilon.minVersion).toBe(11);
+    expect(gcById.epsilon.experimental).toBe(true);
+  });
+
+  it("Serial GC is available on all supported JDKs", () => {
+    expect(gcById.serial.minVersion).toBeUndefined();
+    expect(gcById.serial.maxVersion).toBeUndefined();
+  });
+
+  it("Shenandoah is excluded from Oracle JDK builds", () => {
+    expect(gcById.shenandoah.excludedVendors).toContain("Oracle JDK");
+  });
+
+  it("every excluded vendor references a real vendor entry", () => {
+    const vendors = new Set(data.JVMVendor.children.map((c) => c.value));
+    for (const c of data.garbageCollector.children) {
+      for (const v of c.excludedVendors ?? []) {
+        expect(vendors.has(v), `${c.id} excludes unknown vendor ${v}`).toBe(true);
+      }
+    }
+  });
+});

@@ -35,6 +35,10 @@ export interface GarbageCollectorDef {
   maxVersion?: number;
   /** Highest JDK where the collector still needs -XX:+UnlockExperimentalVMOptions. */
   experimentalUntil?: number;
+  /** Collector is experimental on every JDK (e.g. Epsilon) — always unlock. */
+  experimental?: boolean;
+  /** JDK distributions that do not ship this collector (e.g. Shenandoah on Oracle JDK). */
+  excludedVendors?: string[];
   optionsTitle?: string;
   options?: GcSubOption[];
 }
@@ -72,6 +76,12 @@ export interface JvmData {
 
 export const data = _rawData as unknown as JvmData;
 export const cfg = data.configuration;
+
+export const DEFAULT_VENDOR = data.JVMVendor.children[0].value;
+
+export function isCollectorAvailable(gcDef: GarbageCollectorDef, vendor: string | undefined) {
+  return !gcDef.excludedVendors?.includes(vendor || DEFAULT_VENDOR);
+}
 
 // State values are heterogeneous (strings for inputs, booleans for checkboxes).
 // A fully discriminated union per key is impractical given the data-driven nature.
@@ -132,6 +142,9 @@ const stateValidators: Record<string, z.ZodType> = {
   maxHeapSize: sizeNumber,
   defaultMetaSpace: sizeNumber,
   maxMetaSpace: sizeNumber,
+  initialRAMPercentage: z.string().regex(/^(100|\d{1,2}(\.\d{1,2})?)$/),
+  maxRAMPercentage: z.string().regex(/^(100|\d{1,2}(\.\d{1,2})?)$/),
+  activeProcessorCount: z.string().regex(/^\d{1,3}$/),
   additional: z.union([z.literal(""), z.string().regex(/^[0-5]$/), z.number().int().min(0).max(5)]),
 };
 for (const option of [...data.debugging.children, ...data.performance.children]) {
@@ -190,16 +203,28 @@ export function buildFlags(state: JvmState): string {
   if (state.maxMetaSpace)
     parts.push(cfg.maxMetaSpace + state.maxMetaSpace + (state.metaSpaceSelect || ""));
 
+  // Container-aware sizing. RAM percentages need JDK 10+ (backported to 8u191,
+  // which we can't detect, so gate at 10); note they are ignored when -Xmx is set.
+  if (baseVersion >= 10) {
+    if (state.initialRAMPercentage)
+      parts.push(cfg.initialRAMPercentage + state.initialRAMPercentage);
+    if (state.maxRAMPercentage) parts.push(cfg.maxRAMPercentage + state.maxRAMPercentage);
+  }
+  if (state.activeProcessorCount) parts.push(cfg.activeProcessorCount + state.activeProcessorCount);
+
   // GC
   const gc = state.garbageCollector;
   if (gc && gc !== "default") {
     const gcDef = data.garbageCollector.children.find((c) => c.id === gc);
-    if (gcDef) {
+    if (gcDef && isCollectorAvailable(gcDef, state.JVMVendor)) {
       const versionOk =
         (!gcDef.minVersion || baseVersion >= gcDef.minVersion) &&
         (!gcDef.maxVersion || baseVersion <= gcDef.maxVersion);
       if (versionOk) {
-        if (gcDef.experimentalUntil && baseVersion <= gcDef.experimentalUntil) {
+        if (
+          gcDef.experimental ||
+          (gcDef.experimentalUntil && baseVersion <= gcDef.experimentalUntil)
+        ) {
           parts.push(UNLOCK_EXPERIMENTAL);
         }
         if (cfg[gc]) parts.push(cfg[gc]);

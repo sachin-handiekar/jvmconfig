@@ -20,6 +20,8 @@ import {
   parseBaseVersion,
   buildFlags,
   isToggleOption,
+  isCollectorAvailable,
+  DEFAULT_VENDOR,
   type OptionGroup,
   type JvmState,
 } from "@/lib/jvm";
@@ -218,7 +220,7 @@ function Index() {
               <div className="grid sm:grid-cols-2 gap-4">
                 <Field label="JVM Vendor">
                   <Select
-                    value={state.JVMVendor || "Oracle"}
+                    value={state.JVMVendor || DEFAULT_VENDOR}
                     onValueChange={(v) => set("JVMVendor", v)}
                   >
                     <SelectTrigger>
@@ -296,6 +298,43 @@ function Index() {
                     state={state}
                     set={set}
                   />
+                  {baseVersion >= 10 && (
+                    <div className="rounded-lg border border-border/60 bg-muted/30 p-4 space-y-4">
+                      <div className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
+                        Container-aware sizing (JDK 10+)
+                      </div>
+                      <div className="grid sm:grid-cols-3 gap-3">
+                        <Field label="Initial RAM %" hint="-XX:InitialRAMPercentage=">
+                          <Input
+                            value={state.initialRAMPercentage || ""}
+                            onChange={(e) => set("initialRAMPercentage", e.target.value)}
+                            placeholder="e.g. 25.0"
+                            className="font-mono"
+                          />
+                        </Field>
+                        <Field label="Max RAM %" hint="-XX:MaxRAMPercentage=">
+                          <Input
+                            value={state.maxRAMPercentage || ""}
+                            onChange={(e) => set("maxRAMPercentage", e.target.value)}
+                            placeholder="e.g. 75.0"
+                            className="font-mono"
+                          />
+                        </Field>
+                        <Field label="CPU count" hint="-XX:ActiveProcessorCount=">
+                          <Input
+                            value={state.activeProcessorCount || ""}
+                            onChange={(e) => set("activeProcessorCount", e.target.value)}
+                            placeholder="e.g. 2"
+                            className="font-mono"
+                          />
+                        </Field>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        RAM percentages size the heap from container memory limits — the JVM ignores
+                        them when an explicit -Xmx is set.
+                      </p>
+                    </div>
+                  )}
                 </TabsContent>
 
                 <TabsContent value="gc" className="pt-6 space-y-6">
@@ -312,7 +351,8 @@ function Index() {
                           .filter(
                             (c) =>
                               (!c.minVersion || baseVersion >= c.minVersion) &&
-                              (!c.maxVersion || baseVersion <= c.maxVersion),
+                              (!c.maxVersion || baseVersion <= c.maxVersion) &&
+                              isCollectorAvailable(c, state.JVMVendor),
                           )
                           .map((c) => (
                             <SelectItem key={c.id} value={c.id}>
