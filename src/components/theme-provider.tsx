@@ -23,7 +23,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       }
     };
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", listener);
-    return () => window.matchMedia("(prefers-color-scheme: dark)").removeEventListener("change", listener);
+    return () =>
+      window.matchMedia("(prefers-color-scheme: dark)").removeEventListener("change", listener);
   }, []);
 
   const setTheme = (t: Theme) => {
@@ -32,11 +33,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     applyTheme(t);
   };
 
-  return (
-    <ThemeContext.Provider value={{ theme, setTheme }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={{ theme, setTheme }}>{children}</ThemeContext.Provider>;
 }
 
 function applyTheme(theme: Theme) {

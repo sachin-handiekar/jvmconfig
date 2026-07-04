@@ -88,9 +88,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "JVM Options Configurator" },
-      { name: "description", content: "A modern visual configurator for JVM flags across JDK 8 through 26." },
+      {
+        name: "description",
+        content: "A modern visual configurator for JVM flags across JDK 8 through 26.",
+      },
       { property: "og:title", content: "JVM Options Configurator" },
-      { property: "og:description", content: "Build tuned JVM flags visually across JDK 8 through 26." },
+      {
+        property: "og:description",
+        content: "Build tuned JVM flags visually across JDK 8 through 26.",
+      },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "JVM Options Configurator" },
       { name: "twitter:card", content: "summary" },
@@ -103,8 +109,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         rel: "icon",
         type: "image/svg+xml",
-        href:
-          "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ea580c'/%3E%3Cpath fill='white' d='M11 8h10v2h-2v8a4 4 0 0 1-4 4h-1v2h6v2H10v-2h3v-2h-1a4 4 0 0 1-4-4h2a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-8h-5V8z'/%3E%3C/svg%3E",
+        href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ea580c'/%3E%3Cpath fill='white' d='M11 8h10v2h-2v8a4 4 0 0 1-4 4h-1v2h6v2H10v-2h3v-2h-1a4 4 0 0 1-4-4h2a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-8h-5V8z'/%3E%3C/svg%3E",
       },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
@@ -113,9 +118,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap",
       },
     ],
-    scripts: [
-      { type: "text/javascript", children: themeScript },
-    ],
+    scripts: [{ type: "text/javascript", children: themeScript }],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -149,4 +152,3 @@ function RootComponent() {
     </QueryClientProvider>
   );
 }
-

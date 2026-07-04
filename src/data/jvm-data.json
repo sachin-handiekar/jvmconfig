@@ -49,7 +49,7 @@
         "id": "printGCDetails",
         "text": "Enable GC Logging ",
         "value": "-Xlog:gc*",
-        "tooltip": "Print GC Details (JDK 9+)",
+        "tooltip": "Print GC details (unified logging on JDK 9+, -XX:+PrintGCDetails on JDK 8)",
         "legacyValue": "-XX:+PrintGCDetails",
         "minVersion": 9
       },
@@ -57,21 +57,21 @@
         "id": "enableGCLogRotation",
         "text": "Enable GC Log Rotation ",
         "value": "-Xlog:gc*:file=gc_%t.log::filecount=5,filesize=100M",
-        "tooltip": "Enable GC Log Rotation with file size limit and rotation",
-        "legacyValue": "-Xloggc:gc.log.'date +%Y%m%d%H%M%S' -XX:+UseGCLogFileRotation",
+        "tooltip": "Enable GC log rotation with file size limit and rotation",
+        "legacyValue": "-Xloggc:gc_%t.log -XX:+UseGCLogFileRotation -XX:NumberOfGCLogFiles=5 -XX:GCLogFileSize=100M",
         "minVersion": 9
       },
       {
         "id": "heapDumpOnOOMemory",
         "text": "Enable HeapDump on OutOfMemoryError",
-        "value": "-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp/heapDump.hprof",
-        "tooltip": "Heap dump on OutOfMemory Error"
+        "value": "-XX:+HeapDumpOnOutOfMemoryError",
+        "tooltip": "Write java_pid<pid>.hprof to the working directory on OutOfMemoryError (add -XX:HeapDumpPath= to change the location)"
       },
       {
         "id": "enableErrorFile",
         "text": "Save Error data on a file ",
-        "value": "-XX:ErrorFile=/path/to/error_file.log",
-        "tooltip": "If an error occurs, save the error data to this file."
+        "value": "-XX:ErrorFile=hs_err_%p.log",
+        "tooltip": "Write the fatal-error log to this file (%p expands to the process id)"
       },
       {
         "id": "verboseJNI",
@@ -116,8 +116,8 @@
       {
         "id": "printAssembly",
         "text": "Print assembly",
-        "value": "-XX:+PrintAssembly",
-        "tooltip": "Print assembly code for bytecoded and native methods."
+        "value": "-XX:+UnlockDiagnosticVMOptions -XX:+PrintAssembly",
+        "tooltip": "Print assembly code for compiled methods (diagnostic option; also requires the hsdis disassembler library on the library path)"
       },
       {
         "id": "printClassHistogram",
@@ -140,9 +140,9 @@
       },
       {
         "id": "enableCDS",
-        "text": "Enable Class Data Sharing",
-        "value": "-XX:+UseSharedArchive -XX:SharedArchiveFile=app.jsa",
-        "tooltip": "Enable CDS to improve startup time",
+        "text": "Use AppCDS Archive",
+        "value": "-XX:SharedArchiveFile=app.jsa",
+        "tooltip": "Use an AppCDS archive to improve startup time (create one first with -XX:ArchiveClassesAtExit=app.jsa on JDK 13+)",
         "minVersion": 10
       }
     ]
@@ -151,52 +151,24 @@
     "id": "performance",
     "children": [
       {
-        "id": "aggressiveOpts",
-        "text": "Enable Aggressive Opts",
-        "value": "-XX:+AggressiveOpts",
-        "tooltip": "Enable aggressive optimizations - deprecated in JDK 11+",
-        "maxVersion": 10
-      },
-      {
         "id": "largePages",
         "text": "Enable Large Pages",
         "value": "-XX:+UseLargePages",
-        "tooltip": "Enable Large Pages"
+        "tooltip": "Enable Large Pages (requires OS-level large/huge page configuration)"
       },
       {
         "id": "stringDeduplication",
         "text": "Enable String Deduplication",
         "value": "-XX:+UseStringDeduplication",
-        "tooltip": "Enables string deduplication in G1 GC",
+        "tooltip": "Deduplicate identical string contents (JDK 8u20+; G1 only until JDK 18)",
         "minVersion": 8
-      },
-      {
-        "id": "compactStrings",
-        "text": "Enable Compact Strings",
-        "value": "-XX:+CompactStrings",
-        "tooltip": "Enables more memory-efficient string storage",
-        "minVersion": 9
       },
       {
         "id": "enableDynamicAgentLoading",
         "text": "Enable Dynamic Agent Loading",
         "value": "-XX:+EnableDynamicAgentLoading",
-        "tooltip": "Enables dynamic attachment of agents to the JVM",
-        "minVersion": 10
-      },
-      {
-        "id": "useZGC",
-        "text": "Use Z Garbage Collector",
-        "value": "-XX:+UseZGC",
-        "tooltip": "Enable the Z Garbage Collector - low latency GC",
-        "minVersion": 11
-      },
-      {
-        "id": "useShenandoahGC",
-        "text": "Use Shenandoah Garbage Collector",
-        "value": "-XX:+UseShenandoahGC",
-        "tooltip": "Enable the Shenandoah Garbage Collector",
-        "minVersion": 12
+        "tooltip": "Allow dynamic agent attachment without the startup warning introduced by JEP 451 (JDK 21+)",
+        "minVersion": 21
       },
       {
         "id": "enablePreview",
@@ -221,13 +193,13 @@
       {
         "id": "default",
         "value": "default",
-        "text": "Default (G1 for JDK 9+)"
+        "text": "Default (Parallel on JDK 8, G1 on JDK 9+)"
       },
       {
         "id": "cms",
         "value": "cms",
         "text": "CMS (low pause)",
-        "maxVersion": 14
+        "maxVersion": 13
       },
       {
         "id": "parallel",
@@ -273,19 +245,28 @@
         "value": "zgc",
         "text": "ZGC (ultra-low pause)",
         "minVersion": 11,
+        "experimentalUntil": 14,
         "options": [
           {
-            "id": "zgcMaxCompactionPause",
-            "text": "ZGC Max Compaction Pause",
-            "value": "-XX:ZMaxCompactionPause=",
-            "tooltip": "Maximum allowed pause time during ZGC compaction"
+            "id": "zgcSoftMaxHeapSize",
+            "text": "Soft Max Heap Size",
+            "value": "-XX:SoftMaxHeapSize=",
+            "tooltip": "Soft heap limit ZGC tries to stay under (e.g. 2g); the collector works harder before exceeding it",
+            "minVersion": 13
+          },
+          {
+            "id": "zgcUncommitDelay",
+            "text": "Uncommit Delay (seconds)",
+            "value": "-XX:ZUncommitDelay=",
+            "tooltip": "Delay in seconds before unused heap memory is returned to the operating system",
+            "minVersion": 13
           },
           {
             "id": "zgcGenerational",
             "text": "Enable Generational ZGC",
             "value": "-XX:+ZGenerational",
-            "tooltip": "Enable generational collection in ZGC (not needed in JDK 23+, removed in JDK 24)",
-            "minVersion": 17,
+            "tooltip": "Enable generational ZGC (JEP 439, JDK 21; default in JDK 23, flag obsolete in JDK 24)",
+            "minVersion": 21,
             "maxVersion": 22
           }
         ]
@@ -295,6 +276,7 @@
         "value": "shenandoah",
         "text": "Shenandoah (ultra-low pause)",
         "minVersion": 12,
+        "experimentalUntil": 14,
         "options": [
           {
             "id": "shenandoahGCMode",
@@ -356,8 +338,6 @@
   "configuration": {
     "minHeapSize": "-Xms",
     "maxHeapSize": "-Xmx",
-    "defaultPermSize": "-XX:PermSize=",
-    "maxPermSize": "-XX:MaxPermSize=",
     "defaultMetaspace": "-XX:MetaspaceSize=",
     "maxMetaSpace": "-XX:MaxMetaspaceSize=",
     "g1": "-XX:+UseG1GC",
@@ -365,31 +345,6 @@
     "parallel": "-XX:+UseParallelGC",
     "zgc": "-XX:+UseZGC",
     "shenandoah": "-XX:+UseShenandoahGC",
-    "printGCDetails": "-Xlog:gc*",
-    "enableGCLogRotation": "-Xlog:gc*:file=gc_%t.log::filecount=5,filesize=100M",
-    "heapDumpOnOOMemory": "-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp/heapDump.hprof",
-    "enableErrorFile": "-XX:ErrorFile=/path/to/error_file.log",
-    "verboseJNI": "-Xlog:jni+resolve=debug",
-    "verboseGC": "-Xlog:gc",
-    "verboseClass": "-Xlog:class+load=info",
-    "printGCApplicationConcurrentTime": "-Xlog:safepoint",
-    "printGCApplicationStoppedTime": "-Xlog:safepoint",
-    "printAssembly": "-XX:+PrintAssembly",
-    "printClassHistogram": "-XX:+PrintClassHistogram",
-    "printConcurrentLocks": "-XX:+PrintConcurrentLocks",
-    "hashCodeAlgo": "-XX:hashCode=",
-    "aggressiveOpts": "-XX:+AggressiveOpts",
-    "largePages": "-XX:+UseLargePages",
-    "stringDeduplication": "-XX:+UseStringDeduplication",
-    "compactStrings": "-XX:+CompactStrings",
-    "enableDynamicAgentLoading": "-XX:+EnableDynamicAgentLoading",
-    "g1gcMaxGCPauseTime": "-XX:MaxGCPauseMillis=",
-    "g1gcInitiatingHeapOccupancyPercent": "-XX:InitiatingHeapOccupancyPercent=",
-    "g1gcRegionSize": "-XX:G1HeapRegionSize=",
-    "g1gcReservePercent": "-XX:G1ReservePercent=",
-    "zgcMaxCompactionPause": "-XX:ZMaxCompactionPause=",
-    "zgcGenerational": "-XX:+ZGenerational",
-    "shenandoahGCMode": "-XX:ShenandoahGCMode=",
-    "shenandoahGuaranteedGCInterval": "-XX:ShenandoahGuaranteedGCInterval="
+    "hashCodeAlgo": "-XX:hashCode="
   }
 }

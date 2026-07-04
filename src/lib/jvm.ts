@@ -4,6 +4,7 @@
  * in isolation. The single source of truth for available flags is
  * `src/data/jvm-data.json`.
  */
+import { z } from "zod";
 import _rawData from "@/data/jvm-data.json";
 
 /** Data model types for jvm-data.json */
@@ -32,6 +33,8 @@ export interface GarbageCollectorDef {
   text: string;
   minVersion?: number;
   maxVersion?: number;
+  /** Highest JDK where the collector still needs -XX:+UnlockExperimentalVMOptions. */
+  experimentalUntil?: number;
   optionsTitle?: string;
   options?: GcSubOption[];
 }
@@ -72,15 +75,73 @@ export const cfg = data.configuration;
 
 // State values are heterogeneous (strings for inputs, booleans for checkboxes).
 // A fully discriminated union per key is impractical given the data-driven nature.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type JvmState = Record<string, any>;
 
 export const DEFAULT_STATE: JvmState = {
   JDKVersion: "21 (LTS)",
   heapSizeSelect: "m",
-  permSizeSelect: "m",
   metaSpaceSelect: "m",
   garbageCollector: "g1",
 };
+
+/** GC sub-options whose value is a complete flag (no `=` suffix) are on/off toggles. */
+export function isToggleOption(value: string): boolean {
+  return !value.endsWith("=");
+}
+
+const UNLOCK_EXPERIMENTAL = "-XX:+UnlockExperimentalVMOptions";
+
+// --- URL state encoding -----------------------------------------------------
+// Base64 of UTF-8 JSON. Byte-compatible with the legacy
+// btoa(unescape(encodeURIComponent(...))) encoding, so old share links keep working.
+
+function toBase64(text: string): string {
+  let binary = "";
+  for (const byte of new TextEncoder().encode(text)) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary);
+}
+
+function fromBase64(b64: string): string {
+  return new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+}
+
+// Decoded URL state is attacker-controllable (shared links) and its values are
+// concatenated verbatim into a command line the user is invited to copy into a
+// shell — so every key and value is validated against this whitelist and
+// anything unknown or malformed is dropped.
+const sizeNumber = z.string().regex(/^\d{1,7}$/);
+const sizeUnit = z.enum(["k", "m", "g"]);
+// Free-text sub-option values: no whitespace or shell metacharacters, so a
+// value can never escape its argument.
+const optionText = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/);
+
+function asEnum(values: string[]) {
+  return z.enum(values as [string, ...string[]]);
+}
+
+const stateValidators: Record<string, z.ZodType> = {
+  JDKVersion: asEnum(data.JDKVersion.children.map((c) => c.value)),
+  JVMVendor: asEnum(data.JVMVendor.children.map((c) => c.value)),
+  garbageCollector: asEnum(data.garbageCollector.children.map((c) => c.id)),
+  heapSizeSelect: sizeUnit,
+  metaSpaceSelect: sizeUnit,
+  minHeapSize: sizeNumber,
+  maxHeapSize: sizeNumber,
+  defaultMetaSpace: sizeNumber,
+  maxMetaSpace: sizeNumber,
+  additional: z.union([z.literal(""), z.string().regex(/^[0-5]$/), z.number().int().min(0).max(5)]),
+};
+for (const option of [...data.debugging.children, ...data.performance.children]) {
+  stateValidators[option.id] = z.boolean();
+}
+for (const gcDef of data.garbageCollector.children) {
+  for (const option of gcDef.options ?? []) {
+    stateValidators[option.id] = isToggleOption(option.value) ? z.boolean() : optionText;
+  }
+}
 
 export function encodeState(state: JvmState): string {
   const trimmed: JvmState = {};
@@ -89,18 +150,24 @@ export function encodeState(state: JvmState): string {
     if (DEFAULT_STATE[k] === v) continue;
     trimmed[k] = v;
   }
-  return Object.keys(trimmed).length
-    ? btoa(unescape(encodeURIComponent(JSON.stringify(trimmed))))
-    : "";
+  return Object.keys(trimmed).length ? toBase64(JSON.stringify(trimmed)) : "";
 }
 
 export function decodeState(raw: string | null): JvmState | null {
   if (!raw) return null;
+  let parsed: unknown;
   try {
-    return JSON.parse(decodeURIComponent(escape(atob(raw))));
+    parsed = JSON.parse(fromBase64(raw));
   } catch {
     return null;
   }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+  const clean: JvmState = {};
+  for (const [k, v] of Object.entries(parsed)) {
+    const validator = stateValidators[k];
+    if (validator && validator.safeParse(v).success) clean[k] = v;
+  }
+  return clean;
 }
 
 export function parseBaseVersion(v: string): number {
@@ -109,21 +176,19 @@ export function parseBaseVersion(v: string): number {
 
 export function buildFlags(state: JvmState): string {
   const baseVersion = parseBaseVersion(state.JDKVersion || "8");
-  const usePerm = baseVersion <= 7;
-  const useMeta = baseVersion >= 8;
 
   const parts: string[] = [];
 
-  if (state.minHeapSize) parts.push(cfg.minHeapSize + state.minHeapSize + (state.heapSizeSelect || ""));
-  if (state.maxHeapSize) parts.push(cfg.maxHeapSize + state.maxHeapSize + (state.heapSizeSelect || ""));
+  if (state.minHeapSize)
+    parts.push(cfg.minHeapSize + state.minHeapSize + (state.heapSizeSelect || ""));
+  if (state.maxHeapSize)
+    parts.push(cfg.maxHeapSize + state.maxHeapSize + (state.heapSizeSelect || ""));
 
-  if (usePerm) {
-    if (state.defaultPermSize) parts.push(cfg.defaultPermSize + state.defaultPermSize + (state.permSizeSelect || ""));
-    if (state.maxPermSize) parts.push(cfg.maxPermSize + state.maxPermSize + (state.permSizeSelect || ""));
-  } else if (useMeta) {
-    if (state.defaultMetaSpace) parts.push(cfg.defaultMetaspace + state.defaultMetaSpace + (state.metaSpaceSelect || ""));
-    if (state.maxMetaSpace) parts.push(cfg.maxMetaSpace + state.maxMetaSpace + (state.metaSpaceSelect || ""));
-  }
+  // All supported JDKs (8+) use Metaspace; PermGen ended with JDK 7.
+  if (state.defaultMetaSpace)
+    parts.push(cfg.defaultMetaspace + state.defaultMetaSpace + (state.metaSpaceSelect || ""));
+  if (state.maxMetaSpace)
+    parts.push(cfg.maxMetaSpace + state.maxMetaSpace + (state.metaSpaceSelect || ""));
 
   // GC
   const gc = state.garbageCollector;
@@ -134,6 +199,9 @@ export function buildFlags(state: JvmState): string {
         (!gcDef.minVersion || baseVersion >= gcDef.minVersion) &&
         (!gcDef.maxVersion || baseVersion <= gcDef.maxVersion);
       if (versionOk) {
+        if (gcDef.experimentalUntil && baseVersion <= gcDef.experimentalUntil) {
+          parts.push(UNLOCK_EXPERIMENTAL);
+        }
         if (cfg[gc]) parts.push(cfg[gc]);
         (gcDef.options || []).forEach((opt) => {
           const val = state[opt.id];
@@ -147,13 +215,17 @@ export function buildFlags(state: JvmState): string {
     }
   }
 
-  // Debugging + Performance checkboxes
+  // Debugging + Performance checkboxes. Below an option's minVersion the
+  // pre-unified-logging legacy form is emitted when one exists (JDK 8 support).
   const visit = (group: OptionGroup) => {
     group.children.forEach((c) => {
       if (!state[c.id]) return;
-      if (c.minVersion && baseVersion < c.minVersion) return;
       if (c.maxVersion && baseVersion > c.maxVersion) return;
-      parts.push(c.legacyValue && baseVersion < (c.minVersion ?? 9) ? c.legacyValue : c.value);
+      if (c.minVersion && baseVersion < c.minVersion) {
+        if (c.legacyValue) parts.push(c.legacyValue);
+        return;
+      }
+      parts.push(c.value);
     });
   };
   visit(data.debugging);
@@ -163,5 +235,7 @@ export function buildFlags(state: JvmState): string {
     parts.push(cfg.hashCodeAlgo + state.additional);
   }
 
-  return `-server ${parts.filter(Boolean).join(" ")}`.trim();
+  // De-duplicate: several options can map to the same modern flag
+  // (e.g. both safepoint-timing checkboxes emit -Xlog:safepoint on JDK 9+).
+  return [...new Set(parts.filter(Boolean))].join(" ");
 }

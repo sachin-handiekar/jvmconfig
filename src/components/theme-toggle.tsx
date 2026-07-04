@@ -27,11 +27,7 @@ export function ThemeToggle() {
       </button>
       {open && (
         <>
-          <div
-            className="fixed inset-0 z-40"
-            onClick={() => setOpen(false)}
-            aria-hidden="true"
-          />
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
           <div className="absolute right-0 z-50 mt-2 w-36 rounded-lg border border-border bg-card shadow-[var(--shadow-card)] p-1">
             {options.map((opt) => {
               const OIcon = opt.icon;
@@ -44,9 +40,7 @@ export function ThemeToggle() {
                     setOpen(false);
                   }}
                   className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-sm transition-colors ${
-                    active
-                      ? "bg-primary/10 text-primary"
-                      : "text-foreground hover:bg-muted"
+                    active ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"
                   }`}
                 >
                   <OIcon className="h-3.5 w-3.5" />

@@ -23,7 +23,7 @@
 
 ## ✨ Overview
 
-`jvmConfig` turns the sprawl of JVM command-line flags into a clean, point-and-click interface. Pick your JDK version, dial in heap and metaspace sizes, choose a garbage collector, toggle debugging and performance options — and copy a ready-to-run `-server …` argument string straight into your launch script.
+`jvmConfig` turns the sprawl of JVM command-line flags into a clean, point-and-click interface. Pick your JDK version, dial in heap and metaspace sizes, choose a garbage collector, toggle debugging and performance options — and copy a ready-to-run argument string straight into your launch script.
 
 Version-incompatible options are **hidden automatically** based on the JDK you select, so you only ever see flags that actually apply to your runtime.
 
@@ -40,22 +40,22 @@ Version-incompatible options are **hidden automatically** based on the JDK you s
 
 ## 🧱 Tech Stack
 
-| Layer        | Technology |
-| ------------ | ---------- |
-| Framework    | [TanStack Start](https://tanstack.com/start) + [TanStack Router](https://tanstack.com/router) |
-| UI library   | [React 19](https://react.dev) + [TypeScript](https://www.typescriptlang.org) |
-| Styling      | [Tailwind CSS 4](https://tailwindcss.com) + [shadcn/ui](https://ui.shadcn.com) (Radix primitives) |
-| Build tool   | [Vite 8](https://vite.dev) |
-| Icons        | [lucide-react](https://lucide.dev) |
-| Validation   | [Zod](https://zod.dev) |
-| Hosting      | [Netlify](https://www.netlify.com) (SSR via `@netlify/vite-plugin-tanstack-start`) |
+| Layer      | Technology                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------- |
+| Framework  | [TanStack Start](https://tanstack.com/start) + [TanStack Router](https://tanstack.com/router)     |
+| UI library | [React 19](https://react.dev) + [TypeScript](https://www.typescriptlang.org)                      |
+| Styling    | [Tailwind CSS 4](https://tailwindcss.com) + [shadcn/ui](https://ui.shadcn.com) (Radix primitives) |
+| Build tool | [Vite 8](https://vite.dev)                                                                        |
+| Icons      | [lucide-react](https://lucide.dev)                                                                |
+| Validation | [Zod](https://zod.dev)                                                                            |
+| Hosting    | [Netlify](https://www.netlify.com) (SSR via `@netlify/vite-plugin-tanstack-start`)                |
 
 ## 🏁 Getting Started
 
 ### Prerequisites
 
-- **Node.js 22+** (Node 22 is used for production builds)
-- **npm** (or `bun` — a `bun.lock` is committed)
+- **Node.js 22+** (Node 22 is used for production builds and CI)
+- **npm**
 
 ### Installation
 
@@ -75,14 +75,15 @@ The app will be available at **http://localhost:3000**.
 
 ### Available Scripts
 
-| Script              | Description |
-| ------------------- | ----------- |
-| `npm run dev`       | Start the local development server |
-| `npm run build`     | Production build (output in `dist/`) |
-| `npm run build:dev` | Build in development mode |
-| `npm run preview`   | Preview the production build locally |
-| `npm run lint`      | Run ESLint |
-| `npm run format`    | Format the codebase with Prettier |
+| Script              | Description                                         |
+| ------------------- | --------------------------------------------------- |
+| `npm run dev`       | Start the local development server                  |
+| `npm run build`     | Production build (output in `dist/`)                |
+| `npm run build:dev` | Build in development mode                           |
+| `npm run preview`   | Preview the production build locally                |
+| `npm run lint`      | Run ESLint                                          |
+| `npm run format`    | Format the codebase with Prettier                   |
+| `npm test`          | Run the vitest suite (engine + data-contract tests) |
 
 ## 📂 Project Structure
 
@@ -118,8 +119,8 @@ All flag definitions live in **`src/data/jvm-data.json`** — vendors, JDK versi
 Contributions are welcome! To add or correct a JVM option:
 
 1. Fork the repo and create a branch (`git checkout -b feat/my-flag`).
-2. Edit `src/data/jvm-data.json` (add `minVersion`/`maxVersion` where relevant).
-3. Run `npm run lint` and verify locally with `npm run dev`.
+2. Edit `src/data/jvm-data.json` (add `minVersion`/`maxVersion` where relevant — cite the JEP in your PR).
+3. Run `npm run lint` and `npm test` (the data-contract tests check flags against HotSpot facts) and verify locally with `npm run dev`.
 4. Commit and open a Pull Request.
 
 ## 📄 License
