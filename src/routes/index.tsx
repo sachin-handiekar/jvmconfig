@@ -1,6 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Coffee, Copy, Download, Cpu, Bug, Gauge, Settings2, MemoryStick, Check, RotateCcw } from "lucide-react";
+import {
+  Coffee,
+  Copy,
+  Download,
+  Cpu,
+  Bug,
+  Gauge,
+  Settings2,
+  MemoryStick,
+  Check,
+  RotateCcw,
+} from "lucide-react";
 import {
   data,
   DEFAULT_STATE,
@@ -8,6 +19,9 @@ import {
   decodeState,
   parseBaseVersion,
   buildFlags,
+  isToggleOption,
+  isCollectorAvailable,
+  DEFAULT_VENDOR,
   type OptionGroup,
   type JvmState,
 } from "@/lib/jvm";
@@ -25,7 +39,6 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 
-
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export const Route = createFileRoute("/")({
@@ -37,7 +50,11 @@ export const Route = createFileRoute("/")({
         content:
           "A modern visual configurator for JVM flags: heap, garbage collector, debugging and performance tuning across JDK 8 through 26.",
       },
-      { name: "keywords", content: "JVM flags, Java options, JVM tuning, JDK, garbage collector, heap size, G1, ZGC, Java performance" },
+      {
+        name: "keywords",
+        content:
+          "JVM flags, Java options, JVM tuning, JDK, garbage collector, heap size, G1, ZGC, Java performance",
+      },
       { property: "og:title", content: "JVM Options Configurator" },
       {
         property: "og:description",
@@ -45,11 +62,12 @@ export const Route = createFileRoute("/")({
       },
       { property: "og:url", content: "https://jvmconfig.in/" },
       { name: "twitter:title", content: "JVM Options Configurator" },
-      { name: "twitter:description", content: "Build tuned JVM flags visually across JDK 8 through 26." },
+      {
+        name: "twitter:description",
+        content: "Build tuned JVM flags visually across JDK 8 through 26.",
+      },
     ],
-    links: [
-      { rel: "canonical", href: "https://jvmconfig.in/" },
-    ],
+    links: [{ rel: "canonical", href: "https://jvmconfig.in/" }],
     scripts: [
       {
         type: "application/ld+json",
@@ -79,7 +97,7 @@ function Index() {
   const [copied, setCopied] = useState(false);
   const isFirstSync = useRef(true);
 
-  const set = useCallback((k: string, v: any) => setState((s) => ({ ...s, [k]: v })), []);
+  const set = useCallback((k: string, v: unknown) => setState((s) => ({ ...s, [k]: v })), []);
   const flags = useMemo(() => buildFlags(state), [state]);
   const baseVersion = parseBaseVersion(state.JDKVersion);
 
@@ -137,7 +155,6 @@ function Index() {
 
   return (
     <main className="min-h-screen">
-
       {/* Header */}
       <header className="border-b border-border/60 backdrop-blur-sm sticky top-0 z-20 bg-background/70">
         <div className="mx-auto max-w-7xl px-6 py-4 flex items-center justify-between">
@@ -190,8 +207,8 @@ function Index() {
             <br className="hidden sm:block" /> without grep-ing the docs.
           </h1>
           <p className="mt-4 text-muted-foreground text-base sm:text-lg">
-            Configure heap, garbage collector, debugging and performance options for
-            JDK 8 through 26 — and copy the result straight into your run script.
+            Configure heap, garbage collector, debugging and performance options for JDK 8 through
+            26 — and copy the result straight into your run script.
           </p>
         </section>
 
@@ -202,21 +219,32 @@ function Index() {
             <Card title="Runtime" icon={<Cpu className="h-4 w-4" />}>
               <div className="grid sm:grid-cols-2 gap-4">
                 <Field label="JVM Vendor">
-                  <Select value={state.JVMVendor || "Oracle"} onValueChange={(v) => set("JVMVendor", v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                  <Select
+                    value={state.JVMVendor || DEFAULT_VENDOR}
+                    onValueChange={(v) => set("JVMVendor", v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
                       {data.JVMVendor.children.map((c) => (
-                        <SelectItem key={c.value} value={c.value}>{c.value}</SelectItem>
+                        <SelectItem key={c.value} value={c.value}>
+                          {c.value}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </Field>
                 <Field label="JDK Version">
                   <Select value={state.JDKVersion} onValueChange={(v) => set("JDKVersion", v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
                       {data.JDKVersion.children.map((c) => (
-                        <SelectItem key={c.value} value={c.value}>{c.value}</SelectItem>
+                        <SelectItem key={c.value} value={c.value}>
+                          {c.value}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -228,11 +256,21 @@ function Index() {
             <Card>
               <Tabs defaultValue="memory" className="w-full">
                 <TabsList className="bg-muted/60 w-full justify-start overflow-x-auto h-auto p-1">
-                  <TabsTrigger value="memory" className="gap-2"><MemoryStick className="h-4 w-4" /> Memory</TabsTrigger>
-                  <TabsTrigger value="gc" className="gap-2"><Cpu className="h-4 w-4" /> Garbage Collector</TabsTrigger>
-                  <TabsTrigger value="debug" className="gap-2"><Bug className="h-4 w-4" /> Debugging</TabsTrigger>
-                  <TabsTrigger value="perf" className="gap-2"><Gauge className="h-4 w-4" /> Performance</TabsTrigger>
-                  <TabsTrigger value="extra" className="gap-2"><Settings2 className="h-4 w-4" /> Additional</TabsTrigger>
+                  <TabsTrigger value="memory" className="gap-2">
+                    <MemoryStick className="h-4 w-4" /> Memory
+                  </TabsTrigger>
+                  <TabsTrigger value="gc" className="gap-2">
+                    <Cpu className="h-4 w-4" /> Garbage Collector
+                  </TabsTrigger>
+                  <TabsTrigger value="debug" className="gap-2">
+                    <Bug className="h-4 w-4" /> Debugging
+                  </TabsTrigger>
+                  <TabsTrigger value="perf" className="gap-2">
+                    <Gauge className="h-4 w-4" /> Performance
+                  </TabsTrigger>
+                  <TabsTrigger value="extra" className="gap-2">
+                    <Settings2 className="h-4 w-4" /> Additional
+                  </TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="memory" className="pt-6 space-y-6">
@@ -244,43 +282,91 @@ function Index() {
                     state={state}
                     set={set}
                   />
-                  {baseVersion <= 7 ? (
-                    <MemoryRow
-                      label="Perm Gen (JDK ≤ 7)"
-                      minKey="defaultPermSize"
-                      maxKey="maxPermSize"
-                      unitKey="permSizeSelect"
-                      state={state}
-                      set={set}
-                    />
-                  ) : (
-                    <MemoryRow
-                      label="Metaspace (JDK 8+)"
-                      minKey="defaultMetaSpace"
-                      maxKey="maxMetaSpace"
-                      unitKey="metaSpaceSelect"
-                      state={state}
-                      set={set}
-                    />
+                  {state.minHeapSize &&
+                    state.maxHeapSize &&
+                    Number(state.minHeapSize) > Number(state.maxHeapSize) && (
+                      <p className="text-xs text-destructive" role="alert">
+                        Initial heap (-Xms) is larger than max heap (-Xmx) — the JVM will refuse to
+                        start.
+                      </p>
+                    )}
+                  <MemoryRow
+                    label="Metaspace (JDK 8+)"
+                    minKey="defaultMetaSpace"
+                    maxKey="maxMetaSpace"
+                    unitKey="metaSpaceSelect"
+                    state={state}
+                    set={set}
+                  />
+                  {baseVersion >= 10 && (
+                    <div className="rounded-lg border border-border/60 bg-muted/30 p-4 space-y-4">
+                      <div className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
+                        Container-aware sizing (JDK 10+)
+                      </div>
+                      <div className="grid sm:grid-cols-3 gap-3">
+                        <Field label="Initial RAM %" hint="-XX:InitialRAMPercentage=">
+                          <Input
+                            value={state.initialRAMPercentage || ""}
+                            onChange={(e) => set("initialRAMPercentage", e.target.value)}
+                            placeholder="e.g. 25.0"
+                            className="font-mono"
+                          />
+                        </Field>
+                        <Field label="Max RAM %" hint="-XX:MaxRAMPercentage=">
+                          <Input
+                            value={state.maxRAMPercentage || ""}
+                            onChange={(e) => set("maxRAMPercentage", e.target.value)}
+                            placeholder="e.g. 75.0"
+                            className="font-mono"
+                          />
+                        </Field>
+                        <Field label="CPU count" hint="-XX:ActiveProcessorCount=">
+                          <Input
+                            value={state.activeProcessorCount || ""}
+                            onChange={(e) => set("activeProcessorCount", e.target.value)}
+                            placeholder="e.g. 2"
+                            className="font-mono"
+                          />
+                        </Field>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        RAM percentages size the heap from container memory limits — the JVM ignores
+                        them when an explicit -Xmx is set.
+                      </p>
+                    </div>
                   )}
                 </TabsContent>
 
                 <TabsContent value="gc" className="pt-6 space-y-6">
                   <Field label="Garbage Collector">
-                    <Select value={state.garbageCollector} onValueChange={(v) => set("garbageCollector", v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                    <Select
+                      value={state.garbageCollector}
+                      onValueChange={(v) => set("garbageCollector", v)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
                       <SelectContent>
                         {data.garbageCollector.children
-                          .filter((c) => (!c.minVersion || baseVersion >= c.minVersion) && (!c.maxVersion || baseVersion <= c.maxVersion))
+                          .filter(
+                            (c) =>
+                              (!c.minVersion || baseVersion >= c.minVersion) &&
+                              (!c.maxVersion || baseVersion <= c.maxVersion) &&
+                              isCollectorAvailable(c, state.JVMVendor),
+                          )
                           .map((c) => (
-                            <SelectItem key={c.id} value={c.id}>{c.text}</SelectItem>
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.text}
+                            </SelectItem>
                           ))}
                       </SelectContent>
                     </Select>
                   </Field>
 
                   {(() => {
-                    const gc = data.garbageCollector.children.find((c) => c.id === state.garbageCollector);
+                    const gc = data.garbageCollector.children.find(
+                      (c) => c.id === state.garbageCollector,
+                    );
                     if (!gc?.options) return null;
                     return (
                       <div className="rounded-lg border border-border/60 bg-muted/30 p-4 space-y-4">
@@ -289,10 +375,14 @@ function Index() {
                         </div>
                         <div className="grid sm:grid-cols-2 gap-3">
                           {gc.options
-                            .filter((o) => (!o.minVersion || baseVersion >= o.minVersion) && (!o.maxVersion || baseVersion <= o.maxVersion))
+                            .filter(
+                              (o) =>
+                                (!o.minVersion || baseVersion >= o.minVersion) &&
+                                (!o.maxVersion || baseVersion <= o.maxVersion),
+                            )
                             .map((opt) => (
                               <Field key={opt.id} label={opt.text} hint={opt.value}>
-                                {opt.id === "zgcGenerational" ? (
+                                {isToggleOption(opt.value) ? (
                                   <CheckRow id={opt.id} label="Enable" state={state} set={set} />
                                 ) : (
                                   <Input
@@ -311,25 +401,43 @@ function Index() {
                 </TabsContent>
 
                 <TabsContent value="debug" className="pt-6">
-                  <CheckGrid group={data.debugging} state={state} set={set} baseVersion={baseVersion} />
+                  <CheckGrid
+                    group={data.debugging}
+                    state={state}
+                    set={set}
+                    baseVersion={baseVersion}
+                  />
                 </TabsContent>
 
                 <TabsContent value="perf" className="pt-6">
-                  <CheckGrid group={data.performance} state={state} set={set} baseVersion={baseVersion} />
+                  <CheckGrid
+                    group={data.performance}
+                    state={state}
+                    set={set}
+                    baseVersion={baseVersion}
+                  />
                 </TabsContent>
 
                 <TabsContent value="extra" className="pt-6 space-y-4">
                   <Field label="Hashcode algorithm" hint="-XX:hashCode=">
                     <Select
-                      value={state.additional == null || state.additional === "" ? "__default" : String(state.additional)}
+                      value={
+                        state.additional == null || state.additional === ""
+                          ? "__default"
+                          : String(state.additional)
+                      }
                       onValueChange={(v) => set("additional", v === "__default" ? "" : v)}
                     >
-                      <SelectTrigger><SelectValue placeholder="default" /></SelectTrigger>
+                      <SelectTrigger>
+                        <SelectValue placeholder="default" />
+                      </SelectTrigger>
                       <SelectContent>
                         {data.additional.children.map((c) => {
                           const v = c.value === "" ? "__default" : String(c.value);
                           return (
-                            <SelectItem key={c.id} value={v}>{c.text}</SelectItem>
+                            <SelectItem key={c.id} value={v}>
+                              {c.text}
+                            </SelectItem>
                           );
                         })}
                       </SelectContent>
@@ -350,12 +458,16 @@ function Index() {
                     jvm.flags
                   </span>
                 </div>
-                <span className="text-[10px] font-mono text-muted-foreground">{flagCount} args</span>
+                <span className="text-[10px] font-mono text-muted-foreground">
+                  {flagCount} args
+                </span>
               </div>
               <pre className="px-4 py-4 text-[13px] leading-relaxed font-mono text-foreground/90 max-h-[420px] overflow-auto whitespace-pre-wrap break-all">
                 {tokens.map((tok, i) => (
                   <span key={i}>
-                    <span className={tok.startsWith("-") ? "text-primary" : "text-foreground/85"}>{tok}</span>{" "}
+                    <span className={tok.startsWith("-") ? "text-primary" : "text-foreground/85"}>
+                      {tok}
+                    </span>{" "}
                   </span>
                 ))}
               </pre>
@@ -374,18 +486,29 @@ function Index() {
             </div>
 
             <p className="mt-4 text-xs text-muted-foreground leading-relaxed">
-              Flags update live as you tune. Version-incompatible options are hidden
-              automatically based on your selected JDK. Press <kbd className="px-1.5 py-0.5 rounded border border-border/80 bg-muted/50 font-mono text-[10px]">⌘/Ctrl + Shift + C</kbd> to copy.
+              Flags update live as you tune. Version-incompatible options are hidden automatically
+              based on your selected JDK. Press{" "}
+              <kbd className="px-1.5 py-0.5 rounded border border-border/80 bg-muted/50 font-mono text-[10px]">
+                ⌘/Ctrl + Shift + C
+              </kbd>{" "}
+              to copy.
             </p>
           </aside>
         </div>
-
       </div>
     </main>
   );
 }
 
-function Card({ children, title, icon }: { children: React.ReactNode; title?: string; icon?: React.ReactNode }) {
+function Card({
+  children,
+  title,
+  icon,
+}: {
+  children: React.ReactNode;
+  title?: string;
+  icon?: React.ReactNode;
+}) {
   return (
     <section className="rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
       {title && (
@@ -399,12 +522,24 @@ function Card({ children, title, icon }: { children: React.ReactNode; title?: st
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="space-y-1.5 min-w-0">
       <div className="flex items-baseline justify-between gap-2">
-        <Label className="text-xs uppercase tracking-wider text-muted-foreground font-medium">{label}</Label>
-        {hint && <span className="text-[10px] font-mono text-muted-foreground/70 truncate">{hint}</span>}
+        <Label className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
+          {label}
+        </Label>
+        {hint && (
+          <span className="text-[10px] font-mono text-muted-foreground/70 truncate">{hint}</span>
+        )}
       </div>
       {children}
     </div>
@@ -412,15 +547,39 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 function MemoryRow({
-  label, minKey, maxKey, unitKey, state, set,
-}: { label: string; minKey: string; maxKey: string; unitKey: string; state: JvmState; set: (k: string, v: any) => void }) {
+  label,
+  minKey,
+  maxKey,
+  unitKey,
+  state,
+  set,
+}: {
+  label: string;
+  minKey: string;
+  maxKey: string;
+  unitKey: string;
+  state: JvmState;
+  set: (k: string, v: unknown) => void;
+}) {
   return (
     <Field label={label}>
       <div className="grid grid-cols-[1fr_1fr_110px] gap-2">
-        <Input placeholder="min" className="font-mono" value={state[minKey] || ""} onChange={(e) => set(minKey, e.target.value)} />
-        <Input placeholder="max" className="font-mono" value={state[maxKey] || ""} onChange={(e) => set(maxKey, e.target.value)} />
+        <Input
+          placeholder="min"
+          className="font-mono"
+          value={state[minKey] || ""}
+          onChange={(e) => set(minKey, e.target.value)}
+        />
+        <Input
+          placeholder="max"
+          className="font-mono"
+          value={state[maxKey] || ""}
+          onChange={(e) => set(maxKey, e.target.value)}
+        />
         <Select value={state[unitKey] || ""} onValueChange={(v) => set(unitKey, v)}>
-          <SelectTrigger><SelectValue placeholder="unit" /></SelectTrigger>
+          <SelectTrigger>
+            <SelectValue placeholder="unit" />
+          </SelectTrigger>
           <SelectContent>
             <SelectItem value="k">kilobytes (k)</SelectItem>
             <SelectItem value="m">megabytes (m)</SelectItem>
@@ -432,37 +591,69 @@ function MemoryRow({
   );
 }
 
-const CheckGrid = memo(function CheckGrid({ group, state, set, baseVersion }: { group: OptionGroup; state: JvmState; set: (k: string, v: string | boolean) => void; baseVersion: number }) {
+const CheckGrid = memo(function CheckGrid({
+  group,
+  state,
+  set,
+  baseVersion,
+}: {
+  group: OptionGroup;
+  state: JvmState;
+  set: (k: string, v: string | boolean) => void;
+  baseVersion: number;
+}) {
+  // Options below their minVersion stay visible when they have a pre-JDK 9
+  // legacy form — the engine emits legacyValue for those.
   const items = group.children.filter(
-    (c) => (!c.minVersion || baseVersion >= c.minVersion) && (!c.maxVersion || baseVersion <= c.maxVersion),
+    (c) =>
+      (!c.minVersion || baseVersion >= c.minVersion || !!c.legacyValue) &&
+      (!c.maxVersion || baseVersion <= c.maxVersion),
   );
   if (!items.length) {
-    return <p className="text-sm text-muted-foreground">No options available for JDK {baseVersion}.</p>;
+    return (
+      <p className="text-sm text-muted-foreground">No options available for JDK {baseVersion}.</p>
+    );
   }
   return (
     <div className="grid sm:grid-cols-2 gap-2">
-      {items.map((c) => (
-        <label
-          key={c.id}
-          className="group flex items-start gap-3 rounded-lg border border-border/60 bg-muted/20 hover:bg-muted/40 hover:border-primary/40 focus-within:ring-2 focus-within:ring-primary/50 focus-within:border-primary/60 transition p-3 cursor-pointer"
-          title={c.tooltip}
-        >
-          <Checkbox
-            checked={!!state[c.id]}
-            onCheckedChange={(v) => set(c.id, !!v)}
-            className="mt-0.5"
-          />
-          <div className="min-w-0">
-            <div className="text-sm font-medium leading-snug">{c.text}</div>
-            <div className="text-[11px] font-mono text-muted-foreground truncate mt-0.5">{c.value}</div>
-          </div>
-        </label>
-      ))}
+      {items.map((c) => {
+        const effectiveValue =
+          c.minVersion && baseVersion < c.minVersion && c.legacyValue ? c.legacyValue : c.value;
+        return (
+          <label
+            key={c.id}
+            className="group flex items-start gap-3 rounded-lg border border-border/60 bg-muted/20 hover:bg-muted/40 hover:border-primary/40 focus-within:ring-2 focus-within:ring-primary/50 focus-within:border-primary/60 transition p-3 cursor-pointer"
+            title={c.tooltip}
+          >
+            <Checkbox
+              checked={!!state[c.id]}
+              onCheckedChange={(v) => set(c.id, !!v)}
+              className="mt-0.5"
+            />
+            <div className="min-w-0">
+              <div className="text-sm font-medium leading-snug">{c.text}</div>
+              <div className="text-[11px] font-mono text-muted-foreground truncate mt-0.5">
+                {effectiveValue}
+              </div>
+            </div>
+          </label>
+        );
+      })}
     </div>
   );
 });
 
-const CheckRow = memo(function CheckRow({ id, label, state, set }: { id: string; label: string; state: JvmState; set: (k: string, v: string | boolean) => void }) {
+const CheckRow = memo(function CheckRow({
+  id,
+  label,
+  state,
+  set,
+}: {
+  id: string;
+  label: string;
+  state: JvmState;
+  set: (k: string, v: string | boolean) => void;
+}) {
   return (
     <label className="flex items-center gap-2 h-9 px-3 rounded-md border border-border/60 bg-muted/20 focus-within:ring-2 focus-within:ring-primary/50 cursor-pointer">
       <Checkbox checked={!!state[id]} onCheckedChange={(v) => set(id, !!v)} />

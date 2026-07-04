@@ -98,8 +98,9 @@
   --sidebar-ring: oklch(0.6 0.17 45);
 
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --gradient-hero: radial-gradient(1200px 600px at 20% -10%, oklch(0.6 0.17 45 / 0.08), transparent 60%),
-                   radial-gradient(900px 500px at 90% 10%, oklch(0.55 0.15 250 / 0.08), transparent 60%);
+  --gradient-hero:
+    radial-gradient(1200px 600px at 20% -10%, oklch(0.6 0.17 45 / 0.08), transparent 60%),
+    radial-gradient(900px 500px at 90% 10%, oklch(0.55 0.15 250 / 0.08), transparent 60%);
   --shadow-glow: 0 0 0 1px oklch(0.6 0.17 45 / 0.2), 0 8px 24px -8px oklch(0.6 0.17 45 / 0.15);
   --shadow-card: 0 1px 0 oklch(1 0 0 / 0.5) inset, 0 8px 30px -10px oklch(0 0 0 / 0.06);
 }
@@ -139,8 +140,9 @@
   --sidebar-border: oklch(0.28 0.022 260);
   --sidebar-ring: oklch(0.72 0.18 45);
 
-  --gradient-hero: radial-gradient(1200px 600px at 20% -10%, oklch(0.72 0.18 45 / 0.18), transparent 60%),
-                   radial-gradient(900px 500px at 90% 10%, oklch(0.62 0.18 250 / 0.18), transparent 60%);
+  --gradient-hero:
+    radial-gradient(1200px 600px at 20% -10%, oklch(0.72 0.18 45 / 0.18), transparent 60%),
+    radial-gradient(900px 500px at 90% 10%, oklch(0.62 0.18 250 / 0.18), transparent 60%);
   --shadow-glow: 0 0 0 1px oklch(0.72 0.18 45 / 0.35), 0 12px 40px -10px oklch(0.72 0.18 45 / 0.45);
   --shadow-card: 0 1px 0 oklch(1 0 0 / 0.04) inset, 0 20px 50px -20px oklch(0 0 0 / 0.6);
 }
