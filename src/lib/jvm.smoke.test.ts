@@ -147,6 +147,20 @@ describe.skipIf(!JDKVersion)(`generated flags boot JDK ${major}`, () => {
     20_000,
   );
 
+  // The form shows these in empty fields.
+  it.each(
+    data.garbageCollector.children
+      .filter((gc) => cases.some((c) => c.garbageCollector === gc.id))
+      .flatMap((gc) => (gc.options ?? []).map((option) => [option.value, gc.id, option] as const))
+      .filter(([, , option]) => option.default && isInVersionRange(option, major)),
+  )("%s has the default shown for %s", (value, garbageCollector, option) => {
+    const args = buildFlags({ JDKVersion, garbageCollector }).split(" ");
+    const show = ["-XX:+UnlockExperimentalVMOptions", "-XX:+PrintFlagsFinal", "-version"];
+    const name = value.slice("-XX:".length, -1);
+    const { output } = run([...show.slice(0, 1), ...args, ...show.slice(1)]);
+    expect(output.match(new RegExp(` ${name}\\s+:?= (\\S+)`))?.[1]).toBe(option.default);
+  });
+
   it.each(rejected)("refuses to start, as warned: %o", (state) => {
     const full = { JDKVersion, ...state };
     expect(getWarnings(full)).toHaveLength(1);

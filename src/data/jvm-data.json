@@ -53,18 +53,29 @@
     "id": "debugging",
     "children": [
       {
+        "id": "verboseGC",
+        "section": "GC logs",
+        "text": "GC log: summary",
+        "value": "-Xlog:gc",
+        "tooltip": "One line per collection. Cheap enough to leave on.",
+        "legacyValue": "-verbose:gc",
+        "minVersion": 9
+      },
+      {
         "id": "printGCDetails",
-        "text": "Enable GC Logging ",
+        "section": "GC logs",
+        "text": "GC log: detailed",
         "value": "-Xlog:gc*",
-        "tooltip": "Print GC details (unified logging on JDK 9+, -XX:+PrintGCDetails on JDK 8)",
+        "tooltip": "Everything the collector does in each collection, for tuning.",
         "legacyValue": "-XX:+PrintGCDetails",
         "minVersion": 9
       },
       {
         "id": "enableGCLogRotation",
-        "text": "Enable GC Log Rotation ",
+        "section": "GC logs",
+        "text": "GC log to rotating files",
         "value": "-Xlog:gc*:file={gcLogFile}::filecount={gcLogCount},filesize={gcLogSize}",
-        "tooltip": "Enable GC log rotation with file size limit and rotation",
+        "tooltip": "The detailed log, written to files that are replaced once full.",
         "legacyValue": "-Xloggc:{gcLogFile} -XX:+UseGCLogFileRotation -XX:NumberOfGCLogFiles={gcLogCount} -XX:GCLogFileSize={gcLogSize}",
         "minVersion": 9,
         "params": [
@@ -92,10 +103,29 @@
         ]
       },
       {
+        "id": "printGCApplicationStoppedTime",
+        "section": "GC logs",
+        "text": "Application pause times",
+        "value": "-Xlog:safepoint",
+        "tooltip": "Each time the JVM stops your application, and for how long.",
+        "legacyValue": "-XX:+PrintGCApplicationStoppedTime",
+        "minVersion": 9
+      },
+      {
+        "id": "printGCApplicationConcurrentTime",
+        "section": "GC logs",
+        "text": "Time between pauses",
+        "value": "-Xlog:safepoint",
+        "tooltip": "How long your application ran between pauses.",
+        "legacyValue": "-XX:+PrintGCApplicationConcurrentTime",
+        "minVersion": 9
+      },
+      {
         "id": "heapDumpOnOOMemory",
-        "text": "Enable HeapDump on OutOfMemoryError",
+        "section": "Crashes and memory",
+        "text": "Heap dump on OutOfMemoryError",
         "value": "-XX:+HeapDumpOnOutOfMemoryError",
-        "tooltip": "Write a heap dump on OutOfMemoryError (java_pid<pid>.hprof in the working directory unless a path is set)",
+        "tooltip": "Saves the heap when memory runs out, as java_pid<pid>.hprof in the working directory unless you set a path. The file can be as large as the heap.",
         "params": [
           {
             "id": "heapDumpPath",
@@ -107,10 +137,18 @@
         ]
       },
       {
+        "id": "exitOnOOMemory",
+        "section": "Crashes and memory",
+        "text": "Exit on OutOfMemoryError",
+        "value": "-XX:+ExitOnOutOfMemoryError",
+        "tooltip": "Stops the JVM so it can be restarted cleanly. On JDK 8, needs 8u92 or later."
+      },
+      {
         "id": "enableErrorFile",
-        "text": "Save Error data on a file ",
+        "section": "Crashes and memory",
+        "text": "Crash log file",
         "value": "-XX:ErrorFile={errorFile}",
-        "tooltip": "Write the fatal-error log to this file (%p expands to the process id)",
+        "tooltip": "Where to write the report if the JVM itself crashes. %p becomes the process id.",
         "params": [
           {
             "id": "errorFile",
@@ -121,74 +159,11 @@
         ]
       },
       {
-        "id": "verboseJNI",
-        "text": "Verbose logging of JNI ",
-        "value": "-Xlog:jni+resolve=debug",
-        "tooltip": "JNI debugging and resolution information",
-        "legacyValue": "-verbose:jni",
-        "minVersion": 17
-      },
-      {
-        "id": "verboseGC",
-        "text": "Verbose logging of garbage collection (GC)",
-        "value": "-Xlog:gc",
-        "tooltip": "Basic GC logging",
-        "legacyValue": "-verbose:gc",
-        "minVersion": 9
-      },
-      {
-        "id": "verboseClass",
-        "text": "Verbose logging of class loading",
-        "value": "-Xlog:class+load=info",
-        "tooltip": "Class loading information",
-        "legacyValue": "-verbose:class",
-        "minVersion": 9
-      },
-      {
-        "id": "printGCApplicationConcurrentTime",
-        "text": "Print GC Application Concurrent Time",
-        "value": "-Xlog:safepoint",
-        "tooltip": "Print safepoint and application concurrent time information",
-        "legacyValue": "-XX:+PrintGCApplicationConcurrentTime",
-        "minVersion": 9
-      },
-      {
-        "id": "printGCApplicationStoppedTime",
-        "text": "Print GC Application Stopped Time ",
-        "value": "-Xlog:safepoint",
-        "tooltip": "Print safepoint statistics including stopped time",
-        "legacyValue": "-XX:+PrintGCApplicationStoppedTime",
-        "minVersion": 9
-      },
-      {
-        "id": "printAssembly",
-        "text": "Print assembly",
-        "value": "-XX:+UnlockDiagnosticVMOptions -XX:+PrintAssembly",
-        "tooltip": "Print assembly code for compiled methods (diagnostic option; also requires the hsdis disassembler library on the library path)"
-      },
-      {
-        "id": "printClassHistogram",
-        "text": "Print class histogram",
-        "value": "-XX:+PrintClassHistogram",
-        "tooltip": "Print a histogram of class instances"
-      },
-      {
-        "id": "printConcurrentLocks",
-        "text": "Print Concurrent Locks ",
-        "value": "-XX:+PrintConcurrentLocks",
-        "tooltip": "Print java.util.concurrent locks in thread dump"
-      },
-      {
-        "id": "exitOnOOMemory",
-        "text": "Exit JVM on OutOfMemoryError",
-        "value": "-XX:+ExitOnOutOfMemoryError",
-        "tooltip": "Terminate the JVM on the first OutOfMemoryError so the orchestrator can restart it cleanly (JDK 8u92+)"
-      },
-      {
         "id": "nativeMemoryTracking",
-        "text": "Enable Native Memory Tracking",
+        "section": "Crashes and memory",
+        "text": "Native memory tracking",
         "value": "-XX:NativeMemoryTracking={nmtLevel}",
-        "tooltip": "Track native (off-heap) memory usage; inspect with jcmd <pid> VM.native_memory (adds 5-10% overhead)",
+        "tooltip": "Shows memory used outside the heap, with jcmd <pid> VM.native_memory. Adds 5-10% overhead.",
         "params": [
           {
             "id": "nmtLevel",
@@ -209,9 +184,10 @@
       },
       {
         "id": "jfrStartFlight",
+        "section": "Profiling and diagnostics",
         "text": "Start Flight Recorder",
         "value": "-XX:StartFlightRecording=duration={jfrDuration},filename={jfrFile}",
-        "tooltip": "Start JFR recording on JVM startup",
+        "tooltip": "Records a low-overhead profile from startup, to open in JDK Mission Control.",
         "minVersion": 11,
         "params": [
           {
@@ -231,10 +207,88 @@
         ]
       },
       {
+        "id": "verboseClass",
+        "section": "Profiling and diagnostics",
+        "text": "Log class loading",
+        "value": "-Xlog:class+load=info",
+        "tooltip": "Each class as it loads, and where it came from.",
+        "legacyValue": "-verbose:class",
+        "minVersion": 9
+      },
+      {
+        "id": "verboseJNI",
+        "section": "Profiling and diagnostics",
+        "text": "Log native method linking",
+        "value": "-Xlog:jni+resolve=debug",
+        "tooltip": "Native (JNI) methods as they are linked.",
+        "legacyValue": "-verbose:jni",
+        "minVersion": 17
+      },
+      {
+        "id": "printClassHistogram",
+        "section": "Profiling and diagnostics",
+        "text": "Class histogram in thread dumps",
+        "value": "-XX:+PrintClassHistogram",
+        "tooltip": "Adds object counts by class to a thread dump (kill -3). Each one runs a full collection."
+      },
+      {
+        "id": "printConcurrentLocks",
+        "section": "Profiling and diagnostics",
+        "text": "Locks in thread dumps",
+        "value": "-XX:+PrintConcurrentLocks",
+        "tooltip": "Adds java.util.concurrent locks to a thread dump (kill -3)."
+      },
+      {
+        "id": "printAssembly",
+        "section": "Profiling and diagnostics",
+        "text": "Print compiled code",
+        "value": "-XX:+UnlockDiagnosticVMOptions -XX:+PrintAssembly",
+        "tooltip": "Assembly for each compiled method. Needs the hsdis library."
+      }
+    ]
+  },
+  "performance": {
+    "id": "performance",
+    "children": [
+      {
+        "id": "largePages",
+        "text": "Large pages",
+        "value": "-XX:+UseLargePages",
+        "tooltip": "Can speed up large heaps. The operating system must have large pages set up first. Without them, ZGC on JDK 11 does not start on Linux."
+      },
+      {
+        "id": "stringDeduplication",
+        "text": "String deduplication",
+        "value": "-XX:+UseStringDeduplication",
+        "tooltip": "Lets equal strings share memory. Works only with G1 before JDK 18. On JDK 8, needs 8u20 or later.",
+        "minVersion": 8
+      },
+      {
+        "id": "enableDynamicAgentLoading",
+        "text": "Allow agents without a warning",
+        "value": "-XX:+EnableDynamicAgentLoading",
+        "tooltip": "For profilers and other tools that load into a running JVM.",
+        "minVersion": 21
+      },
+      {
+        "id": "enablePreview",
+        "text": "Preview features",
+        "value": "--enable-preview",
+        "tooltip": "Runs code compiled with preview language features.",
+        "minVersion": 12
+      },
+      {
+        "id": "compactObjectHeaders",
+        "text": "Compact object headers",
+        "value": "-XX:+UseCompactObjectHeaders",
+        "tooltip": "Smaller objects, so less heap used. On by default in JDK 27.",
+        "minVersion": 25
+      },
+      {
         "id": "enableCDS",
-        "text": "Use AppCDS Archive",
+        "text": "Use an AppCDS archive",
         "value": "-XX:SharedArchiveFile={cdsArchive}",
-        "tooltip": "Use an AppCDS archive to improve startup time (create one first with -XX:ArchiveClassesAtExit=app.jsa on JDK 13+)",
+        "tooltip": "Faster startup from a class archive. Create it first with -XX:ArchiveClassesAtExit=app.jsa (JDK 13+).",
         "minVersion": 10,
         "params": [
           {
@@ -244,45 +298,6 @@
             "default": "app.jsa"
           }
         ]
-      }
-    ]
-  },
-  "performance": {
-    "id": "performance",
-    "children": [
-      {
-        "id": "largePages",
-        "text": "Enable Large Pages",
-        "value": "-XX:+UseLargePages",
-        "tooltip": "Enable Large Pages (requires OS-level large/huge page configuration; without it, ZGC on JDK 11 fails to start on Linux)"
-      },
-      {
-        "id": "stringDeduplication",
-        "text": "Enable String Deduplication",
-        "value": "-XX:+UseStringDeduplication",
-        "tooltip": "Deduplicate identical string contents (JDK 8u20+; G1 only until JDK 18)",
-        "minVersion": 8
-      },
-      {
-        "id": "enableDynamicAgentLoading",
-        "text": "Enable Dynamic Agent Loading",
-        "value": "-XX:+EnableDynamicAgentLoading",
-        "tooltip": "Allow dynamic agent attachment without the startup warning introduced by JEP 451 (JDK 21+)",
-        "minVersion": 21
-      },
-      {
-        "id": "enablePreview",
-        "text": "Enable Preview Features",
-        "value": "--enable-preview",
-        "tooltip": "Enable preview language features",
-        "minVersion": 12
-      },
-      {
-        "id": "compactObjectHeaders",
-        "text": "Enable Compact Object Headers",
-        "value": "-XX:+UseCompactObjectHeaders",
-        "tooltip": "Reduces object headers from 96-128 bits to 64 bits for lower memory footprint (on by default in JDK 27)",
-        "minVersion": 25
       }
     ]
   },
@@ -319,11 +334,12 @@
         "options": [
           {
             "id": "g1gcMaxGCPauseTime",
-            "text": "Set Max. GC pause time ",
+            "text": "Max GC pause target (ms)",
             "value": "-XX:MaxGCPauseMillis=",
             "type": "number",
             "min": 1,
-            "tooltip": "Sets a target for the maximum GC pause time. This is a soft goal, and the JVM will make its best effort to achieve it."
+            "tooltip": "Sets a target for the maximum GC pause time. This is a soft goal, and the JVM will make its best effort to achieve it.",
+            "default": "200"
           },
           {
             "id": "g1gcInitiatingHeapOccupancyPercent",
@@ -331,7 +347,8 @@
             "value": "-XX:InitiatingHeapOccupancyPercent=",
             "type": "number",
             "max": 100,
-            "tooltip": "Percentage of the (entire) heap occupancy to start a concurrent GC cycle. Default value is 45."
+            "tooltip": "How full the heap is, in percent, when G1 starts a concurrent cycle.",
+            "default": "45"
           },
           {
             "id": "g1gcRegionSize",
@@ -346,7 +363,8 @@
             "value": "-XX:G1ReservePercent=",
             "type": "number",
             "max": 50,
-            "tooltip": "Sets the amount of heap that is reserved to handle promotion failure."
+            "tooltip": "Sets the amount of heap that is reserved to handle promotion failure.",
+            "default": "10"
           }
         ]
       },
@@ -371,7 +389,8 @@
             "value": "-XX:ZUncommitDelay=",
             "type": "number",
             "tooltip": "Delay in seconds before unused heap memory is returned to the operating system",
-            "minVersion": 13
+            "minVersion": 13,
+            "default": "300"
           },
           {
             "id": "zgcGenerational",
@@ -428,7 +447,8 @@
             "value": "-XX:ShenandoahGuaranteedGCInterval=",
             "type": "number",
             "unlock": "experimental",
-            "tooltip": "Time between guaranteed GC cycles (in milliseconds)"
+            "tooltip": "Time between guaranteed GC cycles (in milliseconds)",
+            "default": "300000"
           }
         ]
       }

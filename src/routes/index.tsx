@@ -47,10 +47,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 
+import { Card } from "@/components/card";
 import { GuideLinks } from "@/components/guide-links";
 import { ImportPanel } from "@/components/import-panel";
+import { MobileBar } from "@/components/mobile-bar";
 import { PresetPicker } from "@/components/preset-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -128,7 +129,9 @@ function Index() {
   // Fall back when the chosen JDK does not support the selected format.
   const format = formats.find((f) => f.id === formatId) ?? formats[0];
   const output = renderFormat(format, flags);
-  const flagCount = flags.split(" ").filter(Boolean).length;
+  const flagTotal = flags.split(" ").filter(Boolean).length;
+  const flagCount = flagTotal === 1 ? "1 flag" : `${flagTotal} flags`;
+  const outputRef = useRef<HTMLElement>(null);
 
   // Sync state to URL (debounced)
   useEffect(() => {
@@ -222,31 +225,20 @@ function Index() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl px-6 py-10">
+      <div className="mx-auto max-w-7xl px-6 pt-8 pb-28 lg:pb-10">
         {/* Hero */}
-        <section className="mb-10 max-w-3xl">
-          <Badge className="bg-primary/15 text-primary border border-primary/30 hover:bg-primary/20 mb-4">
-            JVM Tuning · Made Visual
-          </Badge>
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">
-            Build your <span className="text-primary">JVM flags</span>
-            <br className="hidden sm:block" /> without grep-ing the docs.
+        <section className="mb-6 max-w-3xl">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+            Build your <span className="text-primary">JVM flags</span> without grep-ing the docs.
           </h1>
-          <p className="mt-4 text-muted-foreground text-base sm:text-lg">
-            Configure heap, garbage collector, debugging and performance options for JDK 8 through
-            27 — and copy the result straight into your run script.
+          <p className="mt-2 text-sm sm:text-base text-muted-foreground">
+            Heap, garbage collector, debugging and performance options for JDK 8 through 27.
           </p>
         </section>
 
         <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_420px] gap-6">
           {/* Configurator */}
           <div className="space-y-6">
-            <ImportPanel
-              JDKVersion={state.JDKVersion}
-              JVMVendor={state.JVMVendor}
-              onApply={(imported) => setState({ ...DEFAULT_STATE, ...imported })}
-            />
-
             {/* Vendor + Version */}
             <Card title="Runtime" icon={<Cpu className="h-4 w-4" />}>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -284,14 +276,21 @@ function Index() {
               </div>
             </Card>
 
-            <Card title="Start from a preset" icon={<Gauge className="h-4 w-4" />}>
-              <PresetPicker state={state} onApply={setState} />
-            </Card>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <Card title="Start from a preset" icon={<Gauge className="h-4 w-4" />}>
+                <PresetPicker state={state} onApply={setState} />
+              </Card>
+              <ImportPanel
+                JDKVersion={state.JDKVersion}
+                JVMVendor={state.JVMVendor}
+                onApply={(imported) => setState({ ...DEFAULT_STATE, ...imported })}
+              />
+            </div>
 
             {/* Tabs */}
             <Card>
               <Tabs defaultValue="memory" className="w-full">
-                <TabsList className="bg-muted/60 w-full justify-start overflow-x-auto h-auto p-1">
+                <TabsList className="bg-muted/60 w-full flex-wrap justify-start h-auto p-1">
                   <TabsTrigger value="memory" className="gap-2">
                     <MemoryStick className="h-4 w-4" /> Memory
                   </TabsTrigger>
@@ -331,7 +330,7 @@ function Index() {
                       <div className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
                         Container-aware sizing (JDK 10+)
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 items-end gap-3">
                         <Field
                           label="Initial RAM %"
                           htmlFor="initialRAMPercentage"
@@ -446,7 +445,9 @@ function Index() {
                                     field={opt.id}
                                     state={state}
                                     set={set}
-                                    placeholder={opt.type === "size" ? "e.g. 8m" : "value"}
+                                    placeholder={
+                                      opt.default ? `${opt.default} (default)` : "JVM default"
+                                    }
                                     error={valueError(opt)}
                                     describedBy={opt.tooltip && `${opt.id}-help`}
                                   />
@@ -508,7 +509,7 @@ function Index() {
           </div>
 
           {/* Summary */}
-          <aside className="lg:sticky lg:top-24 lg:self-start">
+          <aside ref={outputRef} className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
             <div className="rounded-xl border border-border bg-card shadow-[var(--shadow-card)] overflow-hidden">
               <div className="flex items-center justify-between px-4 py-3 border-b border-border/60 bg-muted/40">
                 <div className="flex items-center gap-2">
@@ -517,9 +518,7 @@ function Index() {
                     jvm.flags
                   </span>
                 </div>
-                <span className="text-[10px] font-mono text-muted-foreground">
-                  {flagCount} args
-                </span>
+                <span className="text-[10px] font-mono text-muted-foreground">{flagCount}</span>
               </div>
               <div className="px-4 pt-3">
                 <Select value={format.id} onValueChange={setFormatId}>
@@ -535,9 +534,14 @@ function Index() {
                   </SelectContent>
                 </Select>
               </div>
-              <pre className="px-4 py-4 text-[13px] leading-relaxed font-mono text-foreground/90 max-h-[420px] overflow-auto whitespace-pre-wrap break-all">
+              <pre className="px-4 py-4 text-[13px] leading-relaxed font-mono text-foreground/90 max-h-[420px] overflow-auto whitespace-pre-wrap break-words">
                 {output.split(/(\s+)/).map((tok, i) => (
-                  <span key={i} className={IS_FLAG.test(tok) ? "text-primary" : undefined}>
+                  <span
+                    key={i}
+                    className={
+                      IS_FLAG.test(tok) ? "inline-block max-w-full text-primary" : undefined
+                    }
+                  >
                     {tok}
                   </span>
                 ))}
@@ -583,29 +587,14 @@ function Index() {
           <GuideLinks heading="Guides" />
         </div>
       </div>
+      <MobileBar
+        outputRef={outputRef}
+        flagCount={flagCount}
+        problems={warnings.length}
+        copied={copied}
+        onCopy={copy}
+      />
     </main>
-  );
-}
-
-function Card({
-  children,
-  title,
-  icon,
-}: {
-  children: React.ReactNode;
-  title?: string;
-  icon?: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
-      {title && (
-        <div className="flex items-center gap-2 px-5 py-3 border-b border-border/60 text-sm font-medium">
-          <span className="text-primary">{icon}</span>
-          {title}
-        </div>
-      )}
-      <div className="p-5">{children}</div>
-    </section>
   );
 }
 
@@ -769,7 +758,7 @@ function MemoryRow({
 }) {
   return (
     <Field label={label}>
-      <div className="grid grid-cols-[1fr_1fr_110px] gap-2">
+      <div className="grid grid-cols-[1fr_1fr_80px] gap-2">
         <ValidatedInput
           field={minKey}
           state={state}
@@ -791,9 +780,9 @@ function MemoryRow({
             <SelectValue placeholder="unit" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="k">kilobytes (k)</SelectItem>
-            <SelectItem value="m">megabytes (m)</SelectItem>
-            <SelectItem value="g">gigabytes (g)</SelectItem>
+            <SelectItem value="k">KB</SelectItem>
+            <SelectItem value="m">MB</SelectItem>
+            <SelectItem value="g">GB</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -824,43 +813,72 @@ const CheckGrid = memo(function CheckGrid({
       <p className="text-sm text-muted-foreground">No options available for JDK {baseVersion}.</p>
     );
   }
+  // Options that differ only on older JDKs give the same flag here, so they share a card.
+  const cards = new Map<string, JvmFlagOption[]>();
+  for (const c of items) {
+    const value = renderOption(c, state, baseVersion);
+    cards.set(value, [...(cards.get(value) ?? []), c]);
+  }
+  const sections = [...new Set(items.map((c) => c.section))];
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 items-start gap-2">
-      {items.map((c) => (
-        <CheckCard key={c.id} option={c} state={state} set={set} baseVersion={baseVersion} />
+    <div className="space-y-6">
+      {sections.map((section) => (
+        <section key={section ?? ""} className="space-y-2">
+          {section && <h3 className="text-sm font-medium">{section}</h3>}
+          <div className="grid grid-cols-1 sm:grid-cols-2 items-start gap-2">
+            {[...cards]
+              .filter(([, [first]]) => first.section === section)
+              .map(([value, options]) => (
+                <CheckCard
+                  key={options[0].id}
+                  options={options}
+                  value={value}
+                  state={state}
+                  set={set}
+                />
+              ))}
+          </div>
+        </section>
       ))}
     </div>
   );
 });
 
 function CheckCard({
-  option,
+  options,
+  value,
   state,
   set,
-  baseVersion,
 }: {
-  option: JvmFlagOption;
+  options: JvmFlagOption[];
+  value: string;
   state: JvmState;
   set: (k: string, v: string | boolean) => void;
-  baseVersion: number;
 }) {
-  const checked = !!state[option.id];
+  const [option] = options;
+  const checked = options.some((o) => state[o.id]);
+  const toggle = (on: boolean) => {
+    if (on) set(option.id, true);
+    else options.forEach((o) => set(o.id, false));
+  };
   return (
     <div className="rounded-lg border border-border/60 bg-muted/20 hover:border-primary/40 focus-within:border-primary/60 transition">
-      <label
-        className="flex items-start gap-3 rounded-lg hover:bg-muted/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/50 transition p-3 cursor-pointer"
-        title={option.tooltip}
-      >
+      <label className="flex items-start gap-3 rounded-lg hover:bg-muted/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/50 transition p-3 cursor-pointer">
         <Checkbox
           checked={checked}
-          onCheckedChange={(v) => set(option.id, !!v)}
+          onCheckedChange={(v) => toggle(!!v)}
           className="mt-0.5"
+          aria-labelledby={`${option.id}-label`}
+          aria-describedby={`${option.id}-about`}
         />
         <div className="min-w-0">
-          <div className="text-sm font-medium leading-snug">{option.text}</div>
-          <div className="text-[11px] font-mono text-muted-foreground truncate mt-0.5">
-            {renderOption(option, state, baseVersion)}
+          <div id={`${option.id}-label`} className="text-sm font-medium leading-snug">
+            {option.text}
           </div>
+          <p id={`${option.id}-about`} className="mt-0.5 text-xs text-muted-foreground break-words">
+            {option.tooltip}
+          </p>
+          <div className="text-[11px] font-mono text-muted-foreground truncate mt-1">{value}</div>
         </div>
       </label>
       {checked && option.params && (

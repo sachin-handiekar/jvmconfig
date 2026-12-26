@@ -18,7 +18,7 @@ export function PresetPicker({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 gap-2">
         {PRESETS.map((preset) => (
           <button
             key={preset.id}
@@ -30,7 +30,7 @@ export function PresetPicker({
               setLast({ before: state, after });
               onApply(after);
             }}
-            className="rounded-lg border border-border/60 bg-muted/20 p-3 text-left transition hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 aria-pressed:border-primary aria-pressed:bg-primary/10"
+            className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-left transition hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 aria-pressed:border-primary aria-pressed:bg-primary/10"
           >
             <span className="block text-sm font-medium">{preset.name}</span>
             <span className="mt-0.5 block text-xs text-muted-foreground">{preset.description}</span>
