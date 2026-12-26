@@ -36,6 +36,7 @@ Version-incompatible options are **hidden automatically** based on the JDK you s
 - **⚡ Live output** — the flag string updates as you type, with an argument count and syntax highlighting.
 - **🔗 Shareable configs** — your selection is encoded into the URL (`?c=…`), so you can bookmark or share a tuned config.
 - **🐚 Ready-to-paste formats** — command line (quoted for zsh/bash), plain `JAVA_OPTS`, `JAVA_TOOL_OPTIONS`, Dockerfile, Kubernetes YAML and `@argfile`.
+- **📥 Import & upgrade check** — paste an existing command line, see which flags the selected JDK rejects, ignores or deprecates, and load the rest into the form.
 - **📋 Copy & download** — one-click copy (`⌘/Ctrl + Shift + C`) or download in the selected format.
 - **🌗 Light / dark / system theme** — with no flash of the wrong theme on load.
 - **📱 Responsive & accessible** — keyboard shortcuts, ARIA live regions, and a mobile-friendly layout.
@@ -77,15 +78,16 @@ The app will be available at **http://localhost:3000**.
 
 ### Available Scripts
 
-| Script              | Description                                         |
-| ------------------- | --------------------------------------------------- |
-| `npm run dev`       | Start the local development server                  |
-| `npm run build`     | Production build (output in `dist/`)                |
-| `npm run build:dev` | Build in development mode                           |
-| `npm run preview`   | Preview the production build locally                |
-| `npm run lint`      | Run ESLint                                          |
-| `npm run format`    | Format the codebase with Prettier                   |
-| `npm test`          | Run the vitest suite (engine + data-contract tests) |
+| Script              | Description                                                     |
+| ------------------- | --------------------------------------------------------------- |
+| `npm run dev`       | Start the local development server                              |
+| `npm run build`     | Production build (output in `dist/`)                            |
+| `npm run build:dev` | Build in development mode                                       |
+| `npm run preview`   | Preview the production build locally                            |
+| `npm run lint`      | Run ESLint                                                      |
+| `npm run format`    | Format the codebase with Prettier                               |
+| `npm test`          | Run the vitest suite (engine + data-contract tests)             |
+| `npm run test:e2e`  | Run the browser tests (`npx playwright install chromium` first) |
 
 ## 📂 Project Structure
 
@@ -113,6 +115,8 @@ jvmconfig/
 ## 🔧 How It Works
 
 All flag definitions live in **`src/data/jvm-data.json`** — vendors, JDK versions, garbage collectors, and option groups, each annotated with optional `minVersion` / `maxVersion` (and `legacyValue` for pre-JDK 9 syntax). The UI in `src/routes/index.tsx` reads this data, filters options against the selected JDK, and assembles the final argument string in `buildFlags()`.
+
+The import check reads **`src/data/hotspot-flags.json`**, generated from real JVMs. After adding a JDK version, rebuild it with `node scripts/build-flag-table.mjs 8=/path/to/jdk8 11=/path/to/jdk11 …`, listing every version the app offers.
 
 > **Want to add a flag?** In most cases you only need to edit `jvm-data.json` — no component changes required.
 

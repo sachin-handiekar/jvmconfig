@@ -10,6 +10,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import hotspotFlags from "@/data/hotspot-flags.json";
+import { importFlags, type FlagTable } from "./import";
 import { OUTPUT_FORMATS, renderFormat } from "./formats";
 import {
   buildFlags,
@@ -168,6 +170,35 @@ describe.skipIf(!JDKVersion)(`generated flags boot JDK ${major}`, () => {
     it.skipIf(major < 9)("argument file", () => {
       writeFileSync(join(cwd, "jvm.args"), render("argfile"));
       check(run(["@jvm.args", ...show]));
+    });
+  }, 20_000);
+
+  // The import panel tells people whether an upgrade will start, so its
+  // verdicts have to match what this JVM does.
+  describe("import verdicts", () => {
+    const table = hotspotFlags as FlagTable;
+    const column = table.versions.indexOf(major) + 1;
+    // Flags this JDK lost since the previous one, or accepts without effect.
+    const lost = Object.entries(table.flags)
+      .filter(([, row]) => row[column] === "o" || (row[column] === "-" && row[column - 1] !== "-"))
+      .filter((_, i) => i % 5 === 0)
+      .map(([name, row]) => (row[0] === "b" ? `-XX:+${name}` : `-XX:${name}=1`));
+    const others = [
+      ...["-Xloggc:gc.log", "-Xlog:gc", "-Xincgc", "-Xconcgc", "-Xbootclasspath/p:x"],
+      ...["-Xbootclasspath/a:x", "-Xverify:none", "-Xprof", "-Xfuture", "-Xdebug", "-d64"],
+      ...["-Djava.ext.dirs=x", "-Djava.endorsed.dirs=x", "-Djava.security.manager=allow"],
+      ...["--illegal-access=permit", "--add-opens=java.base/java.lang=ALL-UNNAMED"],
+      ...["--enable-preview", "--enable-native-access=ALL-UNNAMED", "-Xmn16m", "-Xss1m", "-Xint"],
+      ...["--sun-misc-unsafe-memory-access=allow", "-server", "-esa", "-verbose:gc", "-Xcheck:jni"],
+      ...["-XX:MaxPermSize=64m", "-XX:hashCode=5", "-XX:+NoSuchFlag", "-XX:+PrintAssembly"],
+    ];
+    it.each([...lost, ...others])("%s", (arg) => {
+      const [{ verdict }] = importFlags(arg, { JDKVersion: JDKVersion! }, table).args;
+      const { status, output } = run([arg, "-version"]);
+      expect(status === 0 ? "starts" : "fatal", output).toBe(
+        verdict === "fatal" ? "fatal" : "starts",
+      );
+      expect(verdict).not.toBe("unknown");
     });
   }, 20_000);
 });

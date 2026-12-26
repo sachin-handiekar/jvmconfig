@@ -45,6 +45,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 
+import { ImportPanel } from "@/components/import-panel";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export const Route = createFileRoute("/")({
@@ -231,9 +232,15 @@ function Index() {
           </p>
         </section>
 
-        <div className="grid lg:grid-cols-[1fr_420px] gap-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_420px] gap-6">
           {/* Configurator */}
           <div className="space-y-6">
+            <ImportPanel
+              JDKVersion={state.JDKVersion}
+              JVMVendor={state.JVMVendor}
+              onApply={(imported) => setState({ ...DEFAULT_STATE, ...imported })}
+            />
+
             {/* Vendor + Version */}
             <Card title="Runtime" icon={<Cpu className="h-4 w-4" />}>
               <div className="grid sm:grid-cols-2 gap-4">

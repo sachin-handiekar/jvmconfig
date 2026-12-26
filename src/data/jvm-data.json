@@ -86,7 +86,7 @@
         "value": "-Xlog:jni+resolve=debug",
         "tooltip": "JNI debugging and resolution information",
         "legacyValue": "-verbose:jni",
-        "minVersion": 9
+        "minVersion": 17
       },
       {
         "id": "verboseGC",

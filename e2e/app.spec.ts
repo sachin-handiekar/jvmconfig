@@ -1,0 +1,95 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const link = (state: object) => `/?c=${encodeURIComponent(btoa(JSON.stringify(state)))}`;
+const output = (page: Page) => page.locator("pre");
+
+async function open(page: Page, url = "/") {
+  await page.goto(url);
+  // Server-rendered controls do nothing until React attaches its handlers.
+  const dark = page.getByRole("button", { name: "Dark" });
+  await expect(async () => {
+    if (!(await dark.isVisible())) {
+      await page.getByRole("button", { name: "Toggle theme" }).click();
+    }
+    await expect(dark).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await page.getByRole("button", { name: "System" }).click();
+}
+
+async function choose(page: Page, label: string, option: string) {
+  await page.getByRole("combobox", { name: label }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+}
+
+test("the server renders a shared config, and the page hydrates cleanly", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("pageerror", (e) => errors.push(e.message));
+  const url = link({ JDKVersion: "17 (LTS)", garbageCollector: "zgc", maxHeapSize: "4096" });
+
+  expect(await (await page.request.get(url)).text()).toContain("-XX:+UseZGC");
+  await open(page, url);
+  await expect(output(page)).toHaveText("-Xmx4096m -XX:+UseZGC");
+  expect(errors).toEqual([]);
+});
+
+test("changes update the output and the URL", async ({ page }) => {
+  await open(page);
+  await page.getByRole("group", { name: "Heap Size" }).getByLabel("Maximum").fill("2048");
+  await expect(output(page)).toHaveText("-Xmx2048m -XX:+UseG1GC");
+  await expect(page).toHaveURL(/\?c=/);
+  await page.reload();
+  await expect(output(page)).toHaveText("-Xmx2048m -XX:+UseG1GC");
+});
+
+test("explains when the selected JDK lacks the collector", async ({ page }) => {
+  await open(page, link({ JDKVersion: "8", garbageCollector: "cms" }));
+  await expect(output(page)).toHaveText("-XX:+UseConcMarkSweepGC");
+  await choose(page, "JDK Version", "21 (LTS)");
+  await page.getByRole("tab", { name: "Garbage Collector" }).click();
+  await expect(page.getByRole("alert")).toContainText("is not available in OpenJDK 21");
+  await expect(output(page)).toHaveText("");
+});
+
+test("copies the selected output format", async ({ page }) => {
+  await open(page, link({ printGCDetails: true }));
+  await expect(output(page)).toHaveText("-XX:+UseG1GC '-Xlog:gc*'");
+  await choose(page, "Output format", "Dockerfile");
+  await page.getByRole("button", { name: "Copy" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    'ENV JAVA_TOOL_OPTIONS="-XX:+UseG1GC -Xlog:gc*"',
+  );
+});
+
+test("checks an old command line against a new JDK and loads it", async ({ page }) => {
+  await open(page);
+  await page.getByText("Import and check existing flags").click();
+  await page
+    .getByLabel(/Paste a java command/)
+    .fill("java -Xmx4g -Xss1m -XX:+UseConcMarkSweepGC -XX:+PrintGCDetails -jar app.jar");
+  const row = (flag: string) => page.getByRole("listitem").filter({ hasText: flag });
+
+  await expect(page.getByText("JDK 21 won't start with 1 of these flags.")).toBeVisible();
+  await expect(row("UseConcMarkSweepGC")).toContainText("Won't start");
+  await expect(row("-Xss1m")).toContainText("Not in form");
+
+  await choose(page, "JDK Version", "8");
+  await expect(row("UseConcMarkSweepGC")).toContainText("OK");
+
+  await choose(page, "JDK Version", "21 (LTS)");
+  await page.getByRole("button", { name: "Load 2 of 4 into the form" }).click();
+  await expect(output(page)).toHaveText("-Xmx4g '-Xlog:gc*'");
+});
+
+test("fits a phone screen without sideways scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await page.getByText("Import and check existing flags").click();
+  await page.getByLabel(/Paste a java command/).fill("-XX:CMSInitiatingOccupancyFraction=70");
+  await expect(page.getByText("Won't start", { exact: true })).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+});
