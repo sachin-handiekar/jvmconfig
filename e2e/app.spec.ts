@@ -64,7 +64,6 @@ test("copies the selected output format", async ({ page }) => {
 
 test("checks an old command line against a new JDK and loads it", async ({ page }) => {
   await open(page);
-  await page.getByText("Import and check existing flags").click();
   await page
     .getByLabel(/Paste a java command/)
     .fill("java -Xmx4g -Xss1m -XX:+UseConcMarkSweepGC -XX:+PrintGCDetails -jar app.jar");
@@ -85,7 +84,6 @@ test("checks an old command line against a new JDK and loads it", async ({ page 
 test("fits a phone screen without sideways scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
-  await page.getByText("Import and check existing flags").click();
   await page.getByLabel(/Paste a java command/).fill("-XX:CMSInitiatingOccupancyFraction=70");
   await expect(page.getByText("Won't start", { exact: true })).toBeVisible();
 
@@ -198,4 +196,55 @@ test("a guide's example opens in the configurator", async ({ page }) => {
   await example.getByRole("link", { name: "Open in the configurator" }).click();
   await expect(page).toHaveURL(/\/\?c=/);
   await expect(output(page)).toHaveText(flags);
+});
+
+test("on a phone, the result stays in reach", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, link({ maxHeapSize: "512" }));
+  const bar = page.getByRole("region", { name: "Result" });
+  await expect(bar).toContainText("2 flags");
+  await bar.getByRole("button", { name: "Copy" }).click();
+  await expect(bar.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("-Xmx512m -XX:+UseG1GC");
+
+  await page.getByRole("group", { name: "Heap Size" }).getByLabel("Minimum").fill("1024");
+  await expect(bar).toContainText("Won't start as set");
+  await bar.getByRole("button", { name: "View" }).click();
+  await expect(output(page)).toBeInViewport();
+  await expect(bar).toBeHidden();
+});
+
+test("options that give the same flag share one checkbox", async ({ page }) => {
+  // An old link may use either of the two.
+  await open(page, link({ printGCApplicationConcurrentTime: true }));
+  await page.getByRole("tab", { name: "Debugging" }).click();
+  const pauses = page.getByRole("checkbox", { name: "Application pause times" });
+  const between = page.getByRole("checkbox", { name: "Time between pauses" });
+  await expect(output(page)).toHaveText("-XX:+UseG1GC -Xlog:safepoint");
+  await expect(pauses).toBeChecked();
+  await expect(between).toBeHidden();
+  await pauses.click();
+  await expect(output(page)).toHaveText("-XX:+UseG1GC");
+
+  await choose(page, "JDK Version", "8");
+  await expect(between).toBeVisible();
+});
+
+test("editing does not move the page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await page.getByRole("tab", { name: "Debugging" }).click();
+  const option = page.getByRole("checkbox", { name: "Print compiled code" });
+  await option.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(500);
+  await option.click();
+  await expect(page).toHaveURL(/\?c=/);
+  // The jump came just after the URL changed.
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+
+  // The saved link must still restore the same settings.
+  await page.reload();
+  await expect(output(page)).toContainText("-XX:+PrintAssembly");
 });

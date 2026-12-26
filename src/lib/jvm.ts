@@ -33,6 +33,8 @@ export interface OptionParam extends ValueSpec {
 }
 
 export interface JvmFlagOption {
+  /** Heading the option is listed under. */
+  section?: string;
   params?: OptionParam[];
   id: string;
   text: string;
@@ -57,6 +59,8 @@ export interface GcSubOptionChoice {
 }
 
 export interface GcSubOption extends ValueSpec {
+  /** What the JVM uses when unset. Checked in jvm.smoke.test.ts. */
+  default?: string;
   id: string;
   text: string;
   value: string;
