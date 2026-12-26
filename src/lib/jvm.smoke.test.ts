@@ -75,6 +75,9 @@ const combined: JvmState[] = [...new Set(cases.map((c) => c.garbageCollector).fi
       ...Object.fromEntries(options),
       garbageCollector: id,
       additional: 5,
+      // ZGC on JDK 11 cannot allocate its heap unless the OS has huge pages
+      // reserved, which CI runners do not. Later JDKs start without them.
+      ...(id === "zgc" && major === 11 && { largePages: false }),
     };
   },
 );

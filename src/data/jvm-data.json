@@ -173,7 +173,7 @@
         "id": "largePages",
         "text": "Enable Large Pages",
         "value": "-XX:+UseLargePages",
-        "tooltip": "Enable Large Pages (requires OS-level large/huge page configuration)"
+        "tooltip": "Enable Large Pages (requires OS-level large/huge page configuration; without it, ZGC on JDK 11 fails to start on Linux)"
       },
       {
         "id": "stringDeduplication",
