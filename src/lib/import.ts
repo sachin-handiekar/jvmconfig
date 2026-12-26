@@ -276,6 +276,31 @@ function applySizes(state: JvmState, unitKey: string, sizes: Record<string, numb
   return false;
 }
 
+/**
+ * Find every argument of a spelling such as "-XX:ErrorFile={errorFile}", reading
+ * the editable parts. Fails if an argument is missing or a value is not valid.
+ */
+function matchSpelling(spelling: string, found: string[]) {
+  const args: string[] = [];
+  const values: Record<string, string> = {};
+  for (const part of spelling.split(" ")) {
+    if (UNLOCK_FLAG.test(part)) continue;
+    const ids = [...part.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+    const pattern = part
+      .split(/\{\w+\}/)
+      .map((literal) => literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("(.+?)");
+    const regex = new RegExp(`^${pattern}$`);
+    const arg = found.filter((a) => regex.test(a)).at(-1);
+    if (!arg) return undefined;
+    const read = arg.match(regex)!.slice(1);
+    if (!read.every((value, i) => isValidValue(ids[i], value))) return undefined;
+    ids.forEach((id, i) => (values[id] = read[i]));
+    args.push(arg);
+  }
+  return { args, values };
+}
+
 export function importFlags(
   text: string,
   target: { JDKVersion: string; JVMVendor?: string },
@@ -359,10 +384,16 @@ export function importFlags(
   for (const option of [...data.debugging.children, ...data.performance.children]) {
     if (!isInVersionRange(option, version) && !option.legacyValue) continue;
     for (const spelling of [option.value, option.legacyValue]) {
-      const parts = spelling?.split(" ").filter((p) => !p.startsWith("-XX:+Unlock"));
-      if (parts?.length && parts.every(has)) {
-        state[option.id] = true;
-        parts.forEach((p) => mapped.add(p));
+      const matches = spelling && matchSpelling(spelling, found);
+      if (!matches) continue;
+      state[option.id] = true;
+      matches.args.forEach((a) => mapped.add(a));
+      Object.assign(state, matches.values);
+      for (const { id, append } of option.params ?? []) {
+        const value = append && valueOf(append);
+        if (!value || !isValidValue(id, value)) continue;
+        state[id] = value;
+        claim(append);
       }
     }
   }

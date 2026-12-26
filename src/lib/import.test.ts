@@ -103,8 +103,24 @@ describe("importFlags — form state", () => {
     });
   });
 
+  it("reads editable values and rewrites them for the new JDK", () => {
+    const old =
+      "-Xloggc:/logs/gc.log -XX:+UseGCLogFileRotation -XX:NumberOfGCLogFiles=10 -XX:GCLogFileSize=20M -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps -XX:NativeMemoryTracking=detail";
+    expect(load(old).args.every((a) => a.inForm)).toBe(true);
+    expect(rebuilt(old)).toBe(
+      "-Xlog:gc*:file=/logs/gc.log::filecount=10,filesize=20M -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps -XX:NativeMemoryTracking=detail",
+    );
+    expect(rebuilt(old, "8")).toBe(old);
+  });
+
+  it("does not load a value the form would reject", () => {
+    const { args, state } = load("-XX:ErrorFile=C:\\logs\\err.log");
+    expect(args[0].inForm).toBe(false);
+    expect(buildFlags(state)).toBe("");
+  });
+
   it("leaves out what the form cannot represent", () => {
-    const { args, state } = load("-Xmx1000 -XX:NativeMemoryTracking=detail -Xss1m");
+    const { args, state } = load("-Xmx1000 -XX:NativeMemoryTracking=off -Xss1m");
     expect(args.every((a) => !a.inForm)).toBe(true);
     expect(buildFlags(state)).toBe("");
   });

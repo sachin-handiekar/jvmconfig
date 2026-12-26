@@ -440,3 +440,39 @@ describe("getWarnings", () => {
     expect(zgc({ zgcSoftMaxHeapSize: "2g", maxHeapSize: "" })).toEqual([]);
   });
 });
+
+describe("editable option values", () => {
+  const jdk21 = (state: JvmState) => flags({ JDKVersion: "21 (LTS)", ...state });
+
+  it("fills in values for the modern and the JDK 8 spelling", () => {
+    const log = { enableGCLogRotation: true, gcLogFile: "/var/log/gc.log", gcLogCount: "3" };
+    expect(jdk21(log)).toBe("-Xlog:gc*:file=/var/log/gc.log::filecount=3,filesize=100M");
+    expect(flags({ JDKVersion: "8", ...log })).toBe(
+      "-Xloggc:/var/log/gc.log -XX:+UseGCLogFileRotation -XX:NumberOfGCLogFiles=3 -XX:GCLogFileSize=100M",
+    );
+  });
+
+  it("adds optional arguments only when set, and only with their option", () => {
+    expect(jdk21({ heapDumpOnOOMemory: true })).toBe("-XX:+HeapDumpOnOutOfMemoryError");
+    expect(jdk21({ heapDumpOnOOMemory: true, heapDumpPath: "/dumps" })).toBe(
+      "-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps",
+    );
+    expect(jdk21({ heapDumpPath: "/dumps" })).toBe("");
+  });
+
+  it("falls back to the default for values that would break the flag", () => {
+    const jfr = "-XX:StartFlightRecording=duration=60s,filename=recording.jfr";
+    for (const bad of [
+      { jfrDuration: "0s" },
+      { jfrDuration: "5x" },
+      { jfrFile: "a,delay=1h" },
+      { jfrFile: "$(id)" },
+      { jfrFile: "a b" },
+      { jfrFile: "app-%p.jfr" }, // JDK 11 and 17 refuse to start
+      { jfrFile: "a'b" },
+    ]) {
+      expect(jdk21({ jfrStartFlight: true, ...bad })).toBe(jfr);
+      expect(decodeState(encodeRaw(bad))).toEqual({});
+    }
+  });
+});
