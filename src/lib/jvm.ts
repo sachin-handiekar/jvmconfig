@@ -335,3 +335,14 @@ export function buildFlags(rawState: JvmState): string {
   const args = [...unlocks, ...parts].flatMap((p) => p.split(" "));
   return [...new Set(args.filter(Boolean))].join(" ");
 }
+
+/**
+ * Quote the arguments a shell would otherwise interpret. zsh, the macOS default,
+ * aborts with "no matches found" on an unquoted -Xlog:gc*.
+ */
+export function shellQuote(flags: string): string {
+  return flags
+    .split(" ")
+    .map((arg) => (/^[\w@%+=:,./-]*$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`))
+    .join(" ");
+}

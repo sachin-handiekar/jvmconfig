@@ -42,6 +42,9 @@
       },
       {
         "value": "26"
+      },
+      {
+        "value": "27"
       }
     ],
     "tooltip": "JDK Version"
@@ -197,7 +200,7 @@
         "id": "compactObjectHeaders",
         "text": "Enable Compact Object Headers",
         "value": "-XX:+UseCompactObjectHeaders",
-        "tooltip": "Reduces object headers from 96-128 bits to 64 bits for lower memory footprint",
+        "tooltip": "Reduces object headers from 96-128 bits to 64 bits for lower memory footprint (on by default in JDK 27)",
         "minVersion": 25
       }
     ]

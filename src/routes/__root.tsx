@@ -6,6 +6,7 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 
@@ -44,7 +45,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -90,12 +91,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "JVM Options Configurator" },
       {
         name: "description",
-        content: "A modern visual configurator for JVM flags across JDK 8 through 26.",
+        content: "A modern visual configurator for JVM flags across JDK 8 through 27.",
       },
       { property: "og:title", content: "JVM Options Configurator" },
       {
         property: "og:description",
-        content: "Build tuned JVM flags visually across JDK 8 through 26.",
+        content: "Build tuned JVM flags visually across JDK 8 through 27.",
       },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "JVM Options Configurator" },
