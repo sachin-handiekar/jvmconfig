@@ -6,13 +6,15 @@
  *   JVM_SMOKE_JDK=21 JAVA_HOME=/path/to/jdk-21 npm test
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { OUTPUT_FORMATS, renderFormat } from "./formats";
 import {
   buildFlags,
   data,
+  getWarnings,
   isInVersionRange,
   isToggleOption,
   parseBaseVersion,
@@ -58,6 +60,34 @@ for (const { value } of data.additional.children) {
   if (value !== "") cases.push({ additional: value });
 }
 
+// Every checkbox at once, with each collector and all of its options.
+const everyCheckbox = Object.fromEntries(
+  [...data.debugging.children, ...data.performance.children].map((o) => [o.id, true]),
+);
+const heap = { minHeapSize: "64", maxHeapSize: "256", heapSizeSelect: "m" };
+const combined: JvmState[] = [...new Set(cases.map((c) => c.garbageCollector).filter(Boolean))].map(
+  (id) => {
+    const gc = data.garbageCollector.children.find((c) => c.id === id)!;
+    const options = (gc.options ?? []).map((o) => [o.id, sampleValues(o)[0]]);
+    return {
+      ...everyCheckbox,
+      ...heap,
+      ...Object.fromEntries(options),
+      garbageCollector: id,
+      additional: 5,
+    };
+  },
+);
+
+// Combinations the app warns about: each must really fail, or the warning is wrong.
+const zgcOption = data.garbageCollector.children
+  .find((c) => c.id === "zgc")!
+  .options!.find((o) => o.id === "zgcSoftMaxHeapSize")!;
+const rejected: JvmState[] = [{ ...heap, minHeapSize: "512" }];
+if (isInVersionRange(zgcOption, major)) {
+  rejected.push({ ...heap, garbageCollector: "zgc", zgcSoftMaxHeapSize: "2g" });
+}
+
 describe.skipIf(!JDKVersion)(`generated flags boot JDK ${major}`, () => {
   const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, "bin", "java") : "java";
   // Some options write logs or recordings to the working directory.
@@ -67,26 +97,74 @@ describe.skipIf(!JDKVersion)(`generated flags boot JDK ${major}`, () => {
   });
   afterAll(() => rmSync(cwd, { recursive: true, force: true }));
 
-  const run = (args: string[]) => {
-    const result = spawnSync(java, [...args, "-version"], { cwd, encoding: "utf8" });
+  const run = (args: string[], options: { command?: string; env?: NodeJS.ProcessEnv } = {}) => {
+    const result = spawnSync(options.command ?? java, args, {
+      cwd,
+      encoding: "utf8",
+      env: { ...process.env, ...options.env },
+      maxBuffer: 64 * 1024 * 1024, // class and JNI logging is verbose
+    });
     if (result.error) throw result.error;
     return { status: result.status, output: result.stdout + result.stderr };
   };
 
   it("is running against the expected JDK", () => {
-    const version = run([]).output.match(/version "(?:1\.)?(\d+)/)?.[1];
+    const version = run(["-version"]).output.match(/version "(?:1\.)?(\d+)/)?.[1];
     expect(Number(version)).toBe(major);
   });
 
-  it.each(cases)(
+  it.each([...cases, ...combined])(
     "%o",
     (state) => {
       const args = buildFlags({ JDKVersion, ...state })
         .split(" ")
         .filter(Boolean);
-      const { status, output } = run(args);
+      const { status, output } = run([...args, "-version"]);
       expect(status, `java ${args.join(" ")}\n${output}`).toBe(0);
     },
     20_000,
   );
+
+  it.each(rejected)("refuses to start, as warned: %o", (state) => {
+    const full = { JDKVersion, ...state };
+    expect(getWarnings(full)).toHaveLength(1);
+    expect(run([...buildFlags(full).split(" "), "-version"]).status).not.toBe(0);
+  });
+
+  // Proves each format delivers the flags intact: the JVM must report the max
+  // heap, and GC logging (the argument that needs quoting) must be active.
+  describe("output formats", () => {
+    const flags = buildFlags({ JDKVersion, ...everyCheckbox, ...heap, garbageCollector: "g1" });
+    const show = ["-XX:+PrintFlagsFinal", "-version"];
+    const check = ({ status, output }: { status: number | null; output: string }) => {
+      expect(status, output).toBe(0);
+      expect(output).toMatch(/ MaxHeapSize\s+:?= 268435456 /);
+      expect(output).toMatch(/ HeapDumpOnOutOfMemoryError\s+:?= true /);
+    };
+    const render = (id: string) =>
+      renderFormat(
+        OUTPUT_FORMATS.find((f) => f.id === id)!,
+        flags,
+      );
+
+    it.each(["sh", "bash", "zsh"])("command line in %s", (shell) => {
+      if (spawnSync(shell, ["-c", "true"]).error) return; // shell not installed
+      const script = `"${java}" ${render("shell")} ${show.join(" ")}`;
+      check(run(["-c", script], { command: shell }));
+    });
+
+    it("JAVA_TOOL_OPTIONS export", () => {
+      check(run(["-c", `${render("env")}\n"${java}" ${show.join(" ")}`], { command: "sh" }));
+    });
+
+    it.each(["docker", "kubernetes"])("JAVA_TOOL_OPTIONS value from %s", (id) => {
+      const value = render(id).match(/"(.*)"$/)![1];
+      check(run(show, { env: { JAVA_TOOL_OPTIONS: value } }));
+    });
+
+    it.skipIf(major < 9)("argument file", () => {
+      writeFileSync(join(cwd, "jvm.args"), render("argfile"));
+      check(run(["@jvm.args", ...show]));
+    });
+  }, 20_000);
 });

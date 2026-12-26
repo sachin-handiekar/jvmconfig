@@ -4,6 +4,7 @@ import {
   buildFlags,
   encodeState,
   decodeState,
+  getWarnings,
   parseBaseVersion,
   shellQuote,
   DEFAULT_STATE,
@@ -405,5 +406,32 @@ describe("buildFlags — G1 on JDK 8", () => {
         g1gcReservePercent: "15",
       }),
     ).toBe("-XX:+UseG1GC -XX:G1HeapRegionSize=8m -XX:G1ReservePercent=15");
+  });
+});
+
+describe("getWarnings", () => {
+  const zgc = (extra: JvmState) =>
+    getWarnings({
+      JDKVersion: "21 (LTS)",
+      garbageCollector: "zgc",
+      heapSizeSelect: "m",
+      maxHeapSize: "1024",
+      ...extra,
+    });
+
+  it("flags an initial heap above the max heap", () => {
+    expect(zgc({ minHeapSize: "2048" })).toHaveLength(1);
+    expect(zgc({ minHeapSize: "1024" })).toEqual([]);
+  });
+
+  it("flags a soft max heap above the max heap, comparing across units", () => {
+    expect(zgc({ zgcSoftMaxHeapSize: "2g" })).toHaveLength(1);
+    expect(zgc({ zgcSoftMaxHeapSize: "1G" })).toEqual([]);
+  });
+
+  it("ignores a soft max heap that is not in the output", () => {
+    expect(zgc({ zgcSoftMaxHeapSize: "2g", garbageCollector: "g1" })).toEqual([]);
+    expect(zgc({ zgcSoftMaxHeapSize: "2g", JDKVersion: "11 (LTS)" })).toEqual([]);
+    expect(zgc({ zgcSoftMaxHeapSize: "2g", maxHeapSize: "" })).toEqual([]);
   });
 });

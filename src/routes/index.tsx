@@ -20,7 +20,7 @@ import {
   parseBaseVersion,
   availableCollector,
   buildFlags,
-  shellQuote,
+  getWarnings,
   isToggleOption,
   isCollectorAvailable,
   isInVersionRange,
@@ -30,6 +30,7 @@ import {
   type OptionGroup,
   type JvmState,
 } from "@/lib/jvm";
+import { OUTPUT_FORMATS, renderFormat } from "@/lib/formats";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,6 +94,9 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
+/** Tokens that carry a JVM flag, including one that follows an opening quote. */
+const IS_FLAG = /(^|["'])--?[A-Za-z]/;
+
 function Index() {
   // Read through the router so the server renders the shared config too.
   const searchStr = useLocation({ select: (l) => l.searchStr });
@@ -104,18 +108,20 @@ function Index() {
   const isFirstSync = useRef(true);
 
   const set = useCallback((k: string, v: unknown) => setState((s) => ({ ...s, [k]: v })), []);
-  const [quoteForShell, setQuoteForShell] = useState(true);
-  const rawFlags = useMemo(() => buildFlags(state), [state]);
-  const quotedFlags = useMemo(() => shellQuote(rawFlags), [rawFlags]);
-  const flags = quoteForShell ? quotedFlags : rawFlags;
+  const [formatId, setFormatId] = useState(OUTPUT_FORMATS[0].id);
+  const flags = useMemo(() => buildFlags(state), [state]);
+  const warnings = useMemo(() => getWarnings(state), [state]);
   const baseVersion = parseBaseVersion(state.JDKVersion);
   const gc = availableCollector(state);
   const missingGc = gc
     ? undefined
     : data.garbageCollector.children.find((c) => c.id === state.garbageCollector);
 
-  const tokens = useMemo(() => flags.split(" ").filter(Boolean), [flags]);
-  const flagCount = tokens.length;
+  const formats = OUTPUT_FORMATS.filter((f) => isInVersionRange(f, baseVersion));
+  // Fall back when the chosen JDK does not support the selected format.
+  const format = formats.find((f) => f.id === formatId) ?? formats[0];
+  const output = renderFormat(format, flags);
+  const flagCount = flags.split(" ").filter(Boolean).length;
 
   // Sync state to URL (debounced)
   useEffect(() => {
@@ -135,20 +141,20 @@ function Index() {
   }, [state]);
 
   const copy = useCallback(async () => {
-    await navigator.clipboard.writeText(flags);
+    await navigator.clipboard.writeText(output);
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
-  }, [flags]);
+  }, [output]);
 
   const download = useCallback(() => {
-    const blob = new Blob([flags], { type: "text/plain" });
+    const blob = new Blob([output + "\n"], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "jvm-config.txt";
+    a.download = format.filename;
     a.click();
     URL.revokeObjectURL(url);
-  }, [flags]);
+  }, [output, format]);
 
   const reset = useCallback(() => {
     setState(DEFAULT_STATE);
@@ -295,16 +301,6 @@ function Index() {
                     state={state}
                     set={set}
                   />
-                  {state.minHeapSize &&
-                    state.maxHeapSize &&
-                    isValidValue("minHeapSize", state.minHeapSize) &&
-                    isValidValue("maxHeapSize", state.maxHeapSize) &&
-                    Number(state.minHeapSize) > Number(state.maxHeapSize) && (
-                      <p className="text-xs text-destructive" role="alert">
-                        Initial heap (-Xms) is larger than max heap (-Xmx) — the JVM will refuse to
-                        start.
-                      </p>
-                    )}
                   <MemoryRow
                     label="Metaspace (JDK 8+)"
                     minKey="defaultMetaSpace"
@@ -508,30 +504,42 @@ function Index() {
                   {flagCount} args
                 </span>
               </div>
+              <div className="px-4 pt-3">
+                <Select value={format.id} onValueChange={setFormatId}>
+                  <SelectTrigger aria-label="Output format" aria-describedby="outputFormat-help">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {formats.map((f) => (
+                      <SelectItem key={f.id} value={f.id}>
+                        {f.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <pre className="px-4 py-4 text-[13px] leading-relaxed font-mono text-foreground/90 max-h-[420px] overflow-auto whitespace-pre-wrap break-all">
-                {tokens.map((tok, i) => (
-                  <span key={i}>
-                    <span className={/^'?-/.test(tok) ? "text-primary" : "text-foreground/85"}>
-                      {tok}
-                    </span>{" "}
+                {output.split(/(\s+)/).map((tok, i) => (
+                  <span key={i} className={IS_FLAG.test(tok) ? "text-primary" : undefined}>
+                    {tok}
                   </span>
                 ))}
               </pre>
               <div className="sr-only" aria-live="polite" aria-atomic="true">
                 {copied ? "JVM flags copied to clipboard" : ""}
               </div>
-              {quotedFlags !== rawFlags && (
-                <label className="flex items-start gap-2 px-4 py-3 border-t border-border/60 cursor-pointer">
-                  <Checkbox
-                    checked={quoteForShell}
-                    onCheckedChange={(v) => setQuoteForShell(!!v)}
-                    className="mt-0.5"
-                  />
-                  <span className="text-xs text-muted-foreground">
-                    Quote for shell. Turn off when pasting into a variable such as JAVA_OPTS.
-                  </span>
-                </label>
+              {warnings.length > 0 && (
+                <div role="alert" className="px-4 py-3 border-t border-border/60 space-y-1">
+                  {warnings.map((w) => (
+                    <p key={w} className="text-xs text-destructive">
+                      {w}
+                    </p>
+                  ))}
+                </div>
               )}
+              <p id="outputFormat-help" className="px-4 pb-3 text-xs text-muted-foreground">
+                {format.hint}
+              </p>
               <div className="grid grid-cols-2 gap-2 p-3 border-t border-border/60 bg-muted/20">
                 <Button onClick={copy} className="gap-2" title="Copy (⌘/Ctrl + Shift + C)">
                   {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
