@@ -58,10 +58,10 @@ describe("option gating and unlock requirements", () => {
     expect(optionById.compactObjectHeaders.minVersion).toBe(25);
   });
 
-  it("every unified-logging option gated at JDK 9+ offers a legacy form for JDK 8", () => {
+  it("every unified-logging option is gated to JDK 9+ and offers a legacy form for JDK 8", () => {
     for (const c of [...data.debugging.children, ...data.performance.children]) {
       if (c.value.startsWith("-Xlog:")) {
-        expect(c.minVersion, `${c.id} must be gated to JDK 9+`).toBe(9);
+        expect(c.minVersion, `${c.id} must be gated to JDK 9+`).toBeGreaterThanOrEqual(9);
         expect(c.legacyValue, `${c.id} must have a JDK 8 legacy form`).toBeTruthy();
       }
     }

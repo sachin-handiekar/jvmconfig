@@ -142,6 +142,11 @@ describe("buildFlags — debugging / performance gating", () => {
     expect(flags({ JDKVersion: "8", verboseClass: true })).toBe("-verbose:class");
   });
 
+  it("uses -verbose:jni on JDK 11, which has no jni+resolve log tag", () => {
+    expect(flags({ JDKVersion: "11 (LTS)", verboseJNI: true })).toBe("-verbose:jni");
+    expect(flags({ JDKVersion: "17 (LTS)", verboseJNI: true })).toBe("-Xlog:jni+resolve=debug");
+  });
+
   it("emits the full legacy GC log rotation triple on JDK 8", () => {
     expect(flags({ JDKVersion: "8", enableGCLogRotation: true })).toBe(
       "-Xloggc:gc_%t.log -XX:+UseGCLogFileRotation -XX:NumberOfGCLogFiles=5 -XX:GCLogFileSize=100M",
