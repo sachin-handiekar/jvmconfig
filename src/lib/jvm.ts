@@ -106,6 +106,20 @@ export function isCollectorAvailable(gcDef: GarbageCollectorDef, vendor: string 
   return !gcDef.excludedVendors?.includes(vendor || DEFAULT_VENDOR);
 }
 
+/**
+ * The selected collector when the chosen JDK and vendor ship it, otherwise
+ * undefined. The selection itself stays in state, so switching back restores it.
+ */
+export function availableCollector(state: JvmState): GarbageCollectorDef | undefined {
+  const baseVersion = parseBaseVersion(state.JDKVersion || "8");
+  return data.garbageCollector.children.find(
+    (c) =>
+      c.id === state.garbageCollector &&
+      isInVersionRange(c, baseVersion) &&
+      isCollectorAvailable(c, state.JVMVendor),
+  );
+}
+
 // State values are heterogeneous (strings for inputs, booleans for checkboxes).
 // A fully discriminated union per key is impractical given the data-driven nature.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -278,34 +292,26 @@ export function buildFlags(rawState: JvmState): string {
   if (state.activeProcessorCount) parts.push(cfg.activeProcessorCount + state.activeProcessorCount);
 
   // GC
-  const gc = state.garbageCollector;
-  if (gc && gc !== "default") {
-    const gcDef = data.garbageCollector.children.find((c) => c.id === gc);
-    if (gcDef && isCollectorAvailable(gcDef, state.JVMVendor)) {
-      if (isInVersionRange(gcDef, baseVersion)) {
-        if (
-          gcDef.experimental ||
-          (gcDef.experimentalUntil && baseVersion <= gcDef.experimentalUntil)
-        ) {
-          unlocks.add(UNLOCK_FLAGS.experimental);
-        }
-        if (cfg[gc]) parts.push(cfg[gc]);
-        (gcDef.options || []).forEach((opt) => {
-          const val = state[opt.id];
-          if (!val) return;
-          if (!isInVersionRange(opt, baseVersion)) return;
-          const choice = opt.choices?.find((c) => c.value === val);
-          if (choice) {
-            if (!isInVersionRange(choice, baseVersion)) return;
-            if (choice.unlock && baseVersion <= (choice.unlockUntil ?? Infinity))
-              unlocks.add(UNLOCK_FLAGS[choice.unlock]);
-          }
-          if (opt.unlock) unlocks.add(UNLOCK_FLAGS[opt.unlock]);
-          if (typeof val === "boolean") parts.push(opt.value);
-          else parts.push(opt.value + val);
-        });
-      }
+  const gcDef = availableCollector(state);
+  if (gcDef && gcDef.id !== "default") {
+    if (gcDef.experimental || (gcDef.experimentalUntil && baseVersion <= gcDef.experimentalUntil)) {
+      unlocks.add(UNLOCK_FLAGS.experimental);
     }
+    if (cfg[gcDef.id]) parts.push(cfg[gcDef.id]);
+    (gcDef.options || []).forEach((opt) => {
+      const val = state[opt.id];
+      if (!val) return;
+      if (!isInVersionRange(opt, baseVersion)) return;
+      const choice = opt.choices?.find((c) => c.value === val);
+      if (choice) {
+        if (!isInVersionRange(choice, baseVersion)) return;
+        if (choice.unlock && baseVersion <= (choice.unlockUntil ?? Infinity))
+          unlocks.add(UNLOCK_FLAGS[choice.unlock]);
+      }
+      if (opt.unlock) unlocks.add(UNLOCK_FLAGS[opt.unlock]);
+      if (typeof val === "boolean") parts.push(opt.value);
+      else parts.push(opt.value + val);
+    });
   }
 
   // Debugging + Performance checkboxes. Below an option's minVersion the

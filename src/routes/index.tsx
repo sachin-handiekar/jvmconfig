@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createFileRoute, useLocation } from "@tanstack/react-router";
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Coffee,
   Copy,
@@ -18,6 +18,7 @@ import {
   encodeState,
   decodeState,
   parseBaseVersion,
+  availableCollector,
   buildFlags,
   shellQuote,
   isToggleOption,
@@ -93,9 +94,10 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
+  // Read through the router so the server renders the shared config too.
+  const searchStr = useLocation({ select: (l) => l.searchStr });
   const [state, setState] = useState<JvmState>(() => {
-    if (typeof window === "undefined") return DEFAULT_STATE;
-    const fromUrl = decodeState(new URLSearchParams(window.location.search).get("c"));
+    const fromUrl = decodeState(new URLSearchParams(searchStr).get("c"));
     return fromUrl ? { ...DEFAULT_STATE, ...fromUrl } : DEFAULT_STATE;
   });
   const [copied, setCopied] = useState(false);
@@ -107,6 +109,10 @@ function Index() {
   const quotedFlags = useMemo(() => shellQuote(rawFlags), [rawFlags]);
   const flags = quoteForShell ? quotedFlags : rawFlags;
   const baseVersion = parseBaseVersion(state.JDKVersion);
+  const gc = availableCollector(state);
+  const missingGc = gc
+    ? undefined
+    : data.garbageCollector.children.find((c) => c.id === state.garbageCollector);
 
   const tokens = useMemo(() => flags.split(" ").filter(Boolean), [flags]);
   const flagCount = tokens.length;
@@ -225,12 +231,12 @@ function Index() {
             {/* Vendor + Version */}
             <Card title="Runtime" icon={<Cpu className="h-4 w-4" />}>
               <div className="grid sm:grid-cols-2 gap-4">
-                <Field label="JVM Vendor">
+                <Field label="JVM Vendor" htmlFor="jvmVendor">
                   <Select
                     value={state.JVMVendor || DEFAULT_VENDOR}
                     onValueChange={(v) => set("JVMVendor", v)}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger id="jvmVendor">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -242,9 +248,9 @@ function Index() {
                     </SelectContent>
                   </Select>
                 </Field>
-                <Field label="JDK Version">
+                <Field label="JDK Version" htmlFor="jdkVersion">
                   <Select value={state.JDKVersion} onValueChange={(v) => set("JDKVersion", v)}>
-                    <SelectTrigger>
+                    <SelectTrigger id="jdkVersion">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -313,7 +319,11 @@ function Index() {
                         Container-aware sizing (JDK 10+)
                       </div>
                       <div className="grid sm:grid-cols-3 gap-3">
-                        <Field label="Initial RAM %" hint="-XX:InitialRAMPercentage=">
+                        <Field
+                          label="Initial RAM %"
+                          htmlFor="initialRAMPercentage"
+                          hint="-XX:InitialRAMPercentage="
+                        >
                           <ValidatedInput
                             field="initialRAMPercentage"
                             state={state}
@@ -322,7 +332,11 @@ function Index() {
                             error="Enter a percentage from 0 to 100."
                           />
                         </Field>
-                        <Field label="Max RAM %" hint="-XX:MaxRAMPercentage=">
+                        <Field
+                          label="Max RAM %"
+                          htmlFor="maxRAMPercentage"
+                          hint="-XX:MaxRAMPercentage="
+                        >
                           <ValidatedInput
                             field="maxRAMPercentage"
                             state={state}
@@ -331,7 +345,11 @@ function Index() {
                             error="Enter a percentage from 0 to 100."
                           />
                         </Field>
-                        <Field label="CPU count" hint="-XX:ActiveProcessorCount=">
+                        <Field
+                          label="CPU count"
+                          htmlFor="activeProcessorCount"
+                          hint="-XX:ActiveProcessorCount="
+                        >
                           <ValidatedInput
                             field="activeProcessorCount"
                             state={state}
@@ -350,12 +368,12 @@ function Index() {
                 </TabsContent>
 
                 <TabsContent value="gc" className="pt-6 space-y-6">
-                  <Field label="Garbage Collector">
+                  <Field label="Garbage Collector" htmlFor="garbageCollector">
                     <Select
-                      value={state.garbageCollector}
+                      value={gc?.id ?? "default"}
                       onValueChange={(v) => set("garbageCollector", v)}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id="garbageCollector">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -375,10 +393,14 @@ function Index() {
                     </Select>
                   </Field>
 
+                  {missingGc && (
+                    <p className="text-xs text-destructive" role="alert">
+                      {missingGc.text} is not available in {state.JVMVendor || DEFAULT_VENDOR}{" "}
+                      {baseVersion}, so no collector flag is set and the JVM picks its default.
+                    </p>
+                  )}
+
                   {(() => {
-                    const gc = data.garbageCollector.children.find(
-                      (c) => c.id === state.garbageCollector,
-                    );
                     if (!gc?.options) return null;
                     return (
                       <div className="rounded-lg border border-border/60 bg-muted/30 p-4 space-y-4">
@@ -389,7 +411,14 @@ function Index() {
                           {gc.options
                             .filter((o) => isInVersionRange(o, baseVersion))
                             .map((opt) => (
-                              <Field key={opt.id} label={opt.text} hint={opt.value}>
+                              <Field
+                                key={opt.id}
+                                label={opt.text}
+                                hint={opt.value}
+                                htmlFor={isToggleOption(opt.value) ? undefined : opt.id}
+                                help={opt.tooltip}
+                                helpId={`${opt.id}-help`}
+                              >
                                 {isToggleOption(opt.value) ? (
                                   <CheckRow id={opt.id} label="Enable" state={state} set={set} />
                                 ) : opt.choices ? (
@@ -406,6 +435,7 @@ function Index() {
                                     set={set}
                                     placeholder={opt.type === "size" ? "e.g. 8m" : "value"}
                                     error={subOptionError(opt)}
+                                    describedBy={opt.tooltip && `${opt.id}-help`}
                                   />
                                 )}
                               </Field>
@@ -435,7 +465,7 @@ function Index() {
                 </TabsContent>
 
                 <TabsContent value="extra" className="pt-6 space-y-4">
-                  <Field label="Hashcode algorithm" hint="-XX:hashCode=">
+                  <Field label="Hashcode algorithm" htmlFor="hashCode" hint="-XX:hashCode=">
                     <Select
                       value={
                         state.additional == null || state.additional === ""
@@ -444,7 +474,7 @@ function Index() {
                       }
                       onValueChange={(v) => set("additional", v === "__default" ? "" : v)}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id="hashCode">
                         <SelectValue placeholder="default" />
                       </SelectTrigger>
                       <SelectContent>
@@ -550,26 +580,53 @@ function Card({
   );
 }
 
+/**
+ * Labelled form row. Pass `htmlFor` for a single control; without it the row is
+ * exposed as a group named by the label (e.g. a min/max/unit trio).
+ */
 function Field({
   label,
   hint,
+  htmlFor,
+  help,
+  helpId,
   children,
 }: {
   label: string;
   hint?: string;
+  htmlFor?: string;
+  help?: string;
+  helpId?: string;
   children: React.ReactNode;
 }) {
+  const labelId = useId();
+  const labelClass = "text-xs uppercase tracking-wider text-muted-foreground font-medium";
   return (
-    <div className="space-y-1.5 min-w-0">
+    <div
+      className="space-y-1.5 min-w-0"
+      role={htmlFor ? undefined : "group"}
+      aria-labelledby={htmlFor ? undefined : labelId}
+    >
       <div className="flex items-baseline justify-between gap-2">
-        <Label className="text-xs uppercase tracking-wider text-muted-foreground font-medium">
-          {label}
-        </Label>
+        {htmlFor ? (
+          <Label htmlFor={htmlFor} className={labelClass}>
+            {label}
+          </Label>
+        ) : (
+          <span id={labelId} className={labelClass}>
+            {label}
+          </span>
+        )}
         {hint && (
           <span className="text-[10px] font-mono text-muted-foreground/70 truncate">{hint}</span>
         )}
       </div>
       {children}
+      {help && (
+        <p id={helpId} className="text-xs text-muted-foreground">
+          {help}
+        </p>
+      )}
     </div>
   );
 }
@@ -581,24 +638,33 @@ function ValidatedInput({
   set,
   placeholder,
   error,
+  label,
+  describedBy,
 }: {
   field: string;
   state: JvmState;
   set: (k: string, v: unknown) => void;
   placeholder: string;
   error: string;
+  /** Accessible name, for inputs without their own visible label. */
+  label?: string;
+  describedBy?: string;
 }) {
   const value = state[field] || "";
   const invalid = value !== "" && !isValidValue(field, value);
   return (
     <div className="min-w-0">
       <Input
+        id={field}
+        aria-label={label}
         value={value}
         onChange={(e) => set(field, e.target.value.trim())}
         placeholder={placeholder}
         className={invalid ? "font-mono border-destructive" : "font-mono"}
         aria-invalid={invalid}
-        aria-describedby={invalid ? `${field}-error` : undefined}
+        aria-describedby={
+          [describedBy, invalid && `${field}-error`].filter(Boolean).join(" ") || undefined
+        }
       />
       {invalid && (
         <p id={`${field}-error`} className="mt-1 text-xs text-destructive" role="alert">
@@ -631,7 +697,10 @@ function ChoiceSelect({
   const selected = choices.some((c) => c.value === value) ? value : "__default";
   return (
     <Select value={selected} onValueChange={(v) => onChange(v === "__default" ? "" : v)}>
-      <SelectTrigger>
+      <SelectTrigger
+        id={option.id}
+        aria-describedby={option.tooltip ? `${option.id}-help` : undefined}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -669,6 +738,7 @@ function MemoryRow({
           state={state}
           set={set}
           placeholder="min"
+          label="Minimum"
           error="Whole numbers only; pick the unit on the right."
         />
         <ValidatedInput
@@ -676,10 +746,11 @@ function MemoryRow({
           state={state}
           set={set}
           placeholder="max"
+          label="Maximum"
           error="Whole numbers only; pick the unit on the right."
         />
         <Select value={state[unitKey] || ""} onValueChange={(v) => set(unitKey, v)}>
-          <SelectTrigger>
+          <SelectTrigger aria-label="Unit">
             <SelectValue placeholder="unit" />
           </SelectTrigger>
           <SelectContent>

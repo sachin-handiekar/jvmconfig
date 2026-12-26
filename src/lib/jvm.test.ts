@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  availableCollector,
   buildFlags,
   encodeState,
   decodeState,
@@ -374,5 +375,35 @@ describe("shellQuote", () => {
 
   it("leaves empty output empty", () => {
     expect(shellQuote("")).toBe("");
+  });
+});
+
+describe("availableCollector", () => {
+  it("returns the selection when the JDK ships it", () => {
+    expect(availableCollector({ JDKVersion: "8", garbageCollector: "cms" })?.id).toBe("cms");
+  });
+
+  it("is undefined when the JDK version or vendor lacks the collector", () => {
+    expect(availableCollector({ JDKVersion: "21 (LTS)", garbageCollector: "cms" })).toBeUndefined();
+    expect(
+      availableCollector({
+        JDKVersion: "21 (LTS)",
+        JVMVendor: "Oracle JDK",
+        garbageCollector: "shenandoah",
+      }),
+    ).toBeUndefined();
+  });
+});
+
+describe("buildFlags — G1 on JDK 8", () => {
+  it("offers region size and reserve percent, which predate JDK 9", () => {
+    expect(
+      flags({
+        JDKVersion: "8",
+        garbageCollector: "g1",
+        g1gcRegionSize: "8m",
+        g1gcReservePercent: "15",
+      }),
+    ).toBe("-XX:+UseG1GC -XX:G1HeapRegionSize=8m -XX:G1ReservePercent=15");
   });
 });
