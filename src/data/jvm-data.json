@@ -257,8 +257,7 @@
             "text": "G1 Region Size",
             "value": "-XX:G1HeapRegionSize=",
             "type": "size",
-            "tooltip": "Size of G1 regions. Default value is based on heap size.",
-            "minVersion": 9
+            "tooltip": "Size of G1 regions. Default value is based on heap size."
           },
           {
             "id": "g1gcReservePercent",
@@ -266,8 +265,7 @@
             "value": "-XX:G1ReservePercent=",
             "type": "number",
             "max": 50,
-            "tooltip": "Sets the amount of heap that is reserved to handle promotion failure.",
-            "minVersion": 9
+            "tooltip": "Sets the amount of heap that is reserved to handle promotion failure."
           }
         ]
       },

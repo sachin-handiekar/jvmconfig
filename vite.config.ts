@@ -11,7 +11,9 @@ export default defineConfig({
       // nitro/vite builds from this
       server: { entry: "server" },
     }),
-    netlify(),
+    // The app has no edge functions, and the local emulator for them crashes the
+    // dev server when its downloaded Deno version is incompatible.
+    netlify({ dev: { edgeFunctions: { enabled: false } } }),
     react(),
   ],
 });
