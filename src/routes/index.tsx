@@ -1,4 +1,4 @@
-import { createFileRoute, useLocation } from "@tanstack/react-router";
+import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Coffee,
@@ -133,6 +133,7 @@ function Index() {
   const flagCount = flagTotal === 1 ? "1 flag" : `${flagTotal} flags`;
   const outputRef = useRef<HTMLElement>(null);
 
+  const navigate = useNavigate();
   // Sync state to URL (debounced)
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -141,14 +142,16 @@ function Index() {
       return;
     }
     const t = setTimeout(() => {
-      const encoded = encodeState(state);
-      const url = new URL(window.location.href);
-      if (encoded) url.searchParams.set("c", encoded);
-      else url.searchParams.delete("c");
-      window.history.replaceState(null, "", url.toString());
+      navigate({
+        to: "/",
+        search: (current: object) => ({ ...current, c: encodeState(state) || undefined }),
+        replace: true,
+        // Otherwise the router treats every edit as a new page and jumps to the top.
+        resetScroll: false,
+      });
     }, 300);
     return () => clearTimeout(t);
-  }, [state]);
+  }, [state, navigate]);
 
   const copy = useCallback(async () => {
     await navigator.clipboard.writeText(output);

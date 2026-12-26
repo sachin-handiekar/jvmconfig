@@ -229,3 +229,22 @@ test("options that give the same flag share one checkbox", async ({ page }) => {
   await choose(page, "JDK Version", "8");
   await expect(between).toBeVisible();
 });
+
+test("editing does not move the page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await page.getByRole("tab", { name: "Debugging" }).click();
+  const option = page.getByRole("checkbox", { name: "Print compiled code" });
+  await option.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(500);
+  await option.click();
+  await expect(page).toHaveURL(/\?c=/);
+  // The jump came just after the URL changed.
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+
+  // The saved link must still restore the same settings.
+  await page.reload();
+  await expect(output(page)).toContainText("-XX:+PrintAssembly");
+});
