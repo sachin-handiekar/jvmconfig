@@ -47,8 +47,6 @@ interface OtherOption {
   /** First and last JDK that accept it. */
   from?: number;
   until?: number;
-  /** A JDK inside that range that rejects it anyway. */
-  except?: number;
   deprecatedFrom?: number;
   ignoredFrom?: number;
   note?: string;
@@ -69,16 +67,21 @@ const OTHER_OPTIONS: OtherOption[] = [
   { pattern: /^-Djava\.(ext|endorsed)\.dirs=/, until: 8, note: "Use the class path instead." },
   {
     pattern: /^-Djava\.security\.manager=allow$/,
-    except: 11,
+    from: 12,
     until: 23,
-    note: "JDK 11 does not know this value, and JDK 24 disabled the Security Manager for good.",
+    note: "Many JDK 8 and 11 builds reject this value, and JDK 24 disabled the Security Manager.",
   },
   {
     pattern: /^-Djava\.security\.manager(?!=disallow)/,
     until: 23,
     note: "The Security Manager was disabled for good in JDK 24.",
   },
-  { pattern: /^--illegal-access=/, from: 9, ignoredFrom: 17, note: "Use --add-opens instead." },
+  {
+    pattern: /^--illegal-access=/,
+    from: 9,
+    ignoredFrom: 17,
+    note: "JDK 9 to 16 only. Use --add-opens on later JDKs.",
+  },
   { pattern: /^--(add-(opens|exports|reads|modules)|patch-module|limit-modules)\b/, from: 9 },
   { pattern: /^--enable-preview$/, from: 11 },
   { pattern: /^--enable-native-access=/, from: 17 },
@@ -205,9 +208,10 @@ function judge(
     const option = OTHER_OPTIONS.find((o) => o.pattern.test(arg));
     if (!option) return { arg, verdict: "unknown", note: "Not checked by this tool." };
     const { from = 0, until = Infinity, deprecatedFrom, ignoredFrom, note } = option;
-    if (version < from) return { arg, verdict: "fatal", note: `Needs JDK ${from} or later.` };
-    if (version > until || version === option.except)
-      return { arg, verdict: "fatal", note: note ?? "Removed." };
+    if (version < from) {
+      return { arg, verdict: "fatal", note: note ?? `Needs JDK ${from} or later.` };
+    }
+    if (version > until) return { arg, verdict: "fatal", note: note ?? "Removed." };
     if (ignoredFrom && version >= ignoredFrom) return { arg, verdict: "ignored", note };
     if (deprecatedFrom && version >= deprecatedFrom) return { arg, verdict: "deprecated", note };
     return { arg, verdict: "ok", note: arg.startsWith("-D") ? option.note : undefined };

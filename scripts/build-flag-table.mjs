@@ -64,17 +64,28 @@ async function flagsOf({ version, java }) {
   return flags;
 }
 
-async function deprecatedOf(version) {
-  if (version === 8) return new Set();
+/**
+ * OpenJDK's table of retired flags: { name, deprecated in, obsolete in, expired in }.
+ * Some entries apply to Linux only, so asking a JVM on another OS is not enough.
+ */
+async function retirementsOf(version) {
+  const deprecated = new Set();
+  const obsolete = new Set();
+  if (version === 8) return { deprecated, obsolete };
   const text = await source(version, "src/hotspot/share/runtime/arguments.cpp");
-  const entry = /\{ *"(\w+)", *JDK_Version::jdk\((\d+)\)/g;
-  return new Set(
-    [...text.matchAll(entry)].filter(([, , since]) => Number(since) <= version).map((m) => m[1]),
-  );
+  const jdk = String.raw`JDK_Version::(?:jdk\((\d+)\)|undefined\(\))`;
+  const entry = new RegExp(String.raw`\{ *"(\w+)", *${jdk}, *${jdk}, *${jdk}`, "g");
+  for (const [, name, deprecatedIn, obsoleteIn, expiredIn] of text.matchAll(entry)) {
+    if (deprecatedIn && Number(deprecatedIn) <= version) deprecated.add(name);
+    if (obsoleteIn && Number(obsoleteIn) <= version && !(Number(expiredIn) <= version)) {
+      obsolete.add(name);
+    }
+  }
+  return { deprecated, obsolete };
 }
 
 const flags = await Promise.all(jdks.map(flagsOf));
-const deprecated = await Promise.all(jdks.map(({ version }) => deprecatedOf(version)));
+const retirements = await Promise.all(jdks.map(({ version }) => retirementsOf(version)));
 const types = new Map();
 for (const known of flags) for (const [name, { type }] of known) types.set(name, type);
 
@@ -89,7 +100,8 @@ for (const name of [...types.keys()].sort()) {
   const row = jdks.map((_, i) => {
     const kind = flags[i].get(name)?.kind;
     // Uppercase marks a flag that works but is deprecated.
-    if (kind) return deprecated[i].has(name) ? kind.toUpperCase() : kind;
+    if (kind) return retirements[i].deprecated.has(name) ? kind.toUpperCase() : kind;
+    if (retirements[i].obsolete.has(name)) return "o";
     // Only a flag that existed earlier can be obsolete rather than unknown.
     if (LEGACY.includes(name) || flags.slice(0, i).some((f) => f.has(name)))
       probes.push({ name, bool, i });
