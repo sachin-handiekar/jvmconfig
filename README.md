@@ -36,6 +36,7 @@ Version-incompatible options are **hidden automatically** based on the JDK you s
 - **⚡ Live output** — the flag string updates as you type, with an argument count and syntax highlighting.
 - **🔗 Shareable configs** — your selection is encoded into the URL (`?c=…`), so you can bookmark or share a tuned config.
 - **🐚 Ready-to-paste formats** — command line (quoted for zsh/bash), plain `JAVA_OPTS`, `JAVA_TOOL_OPTIONS`, Dockerfile, Kubernetes YAML and `@argfile`.
+- **🚀 Presets** — start from a container web service, low latency or batch job setup that adapts to the selected JDK.
 - **📥 Import & upgrade check** — paste an existing command line, see which flags the selected JDK rejects, ignores or deprecates, and load the rest into the form.
 - **📋 Copy & download** — one-click copy (`⌘/Ctrl + Shift + C`) or download in the selected format.
 - **🌗 Light / dark / system theme** — with no flash of the wrong theme on load.

@@ -50,6 +50,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 
 import { ImportPanel } from "@/components/import-panel";
+import { PresetPicker } from "@/components/preset-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export const Route = createFileRoute("/")({
@@ -280,6 +281,10 @@ function Index() {
                   </Select>
                 </Field>
               </div>
+            </Card>
+
+            <Card title="Start from a preset" icon={<Gauge className="h-4 w-4" />}>
+              <PresetPicker state={state} onApply={setState} />
             </Card>
 
             {/* Tabs */}
