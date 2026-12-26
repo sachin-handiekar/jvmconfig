@@ -63,22 +63,62 @@
       {
         "id": "enableGCLogRotation",
         "text": "Enable GC Log Rotation ",
-        "value": "-Xlog:gc*:file=gc_%t.log::filecount=5,filesize=100M",
+        "value": "-Xlog:gc*:file={gcLogFile}::filecount={gcLogCount},filesize={gcLogSize}",
         "tooltip": "Enable GC log rotation with file size limit and rotation",
-        "legacyValue": "-Xloggc:gc_%t.log -XX:+UseGCLogFileRotation -XX:NumberOfGCLogFiles=5 -XX:GCLogFileSize=100M",
-        "minVersion": 9
+        "legacyValue": "-Xloggc:{gcLogFile} -XX:+UseGCLogFileRotation -XX:NumberOfGCLogFiles={gcLogCount} -XX:GCLogFileSize={gcLogSize}",
+        "minVersion": 9,
+        "params": [
+          {
+            "id": "gcLogFile",
+            "text": "Log file",
+            "type": "path",
+            "default": "gc_%t.log",
+            "help": "The folder must already exist, or JDK 9+ will not start."
+          },
+          {
+            "id": "gcLogCount",
+            "text": "Files to keep",
+            "type": "number",
+            "min": 1,
+            "max": 1000,
+            "default": "5"
+          },
+          {
+            "id": "gcLogSize",
+            "text": "Size per file",
+            "type": "size",
+            "default": "100M"
+          }
+        ]
       },
       {
         "id": "heapDumpOnOOMemory",
         "text": "Enable HeapDump on OutOfMemoryError",
         "value": "-XX:+HeapDumpOnOutOfMemoryError",
-        "tooltip": "Write java_pid<pid>.hprof to the working directory on OutOfMemoryError (add -XX:HeapDumpPath= to change the location)"
+        "tooltip": "Write a heap dump on OutOfMemoryError (java_pid<pid>.hprof in the working directory unless a path is set)",
+        "params": [
+          {
+            "id": "heapDumpPath",
+            "text": "Dump path (optional)",
+            "type": "path",
+            "append": "-XX:HeapDumpPath=",
+            "help": "A file, or an existing folder. If it cannot be written, no dump is saved."
+          }
+        ]
       },
       {
         "id": "enableErrorFile",
         "text": "Save Error data on a file ",
-        "value": "-XX:ErrorFile=hs_err_%p.log",
-        "tooltip": "Write the fatal-error log to this file (%p expands to the process id)"
+        "value": "-XX:ErrorFile={errorFile}",
+        "tooltip": "Write the fatal-error log to this file (%p expands to the process id)",
+        "params": [
+          {
+            "id": "errorFile",
+            "text": "Error file",
+            "type": "path",
+            "default": "hs_err_%p.log"
+          }
+        ]
       },
       {
         "id": "verboseJNI",
@@ -147,22 +187,63 @@
       {
         "id": "nativeMemoryTracking",
         "text": "Enable Native Memory Tracking",
-        "value": "-XX:NativeMemoryTracking=summary",
-        "tooltip": "Track native (off-heap) memory usage; inspect with jcmd <pid> VM.native_memory (use =detail for per-call-site data; adds 5-10% overhead)"
+        "value": "-XX:NativeMemoryTracking={nmtLevel}",
+        "tooltip": "Track native (off-heap) memory usage; inspect with jcmd <pid> VM.native_memory (adds 5-10% overhead)",
+        "params": [
+          {
+            "id": "nmtLevel",
+            "text": "Level",
+            "default": "summary",
+            "choices": [
+              {
+                "value": "summary",
+                "text": "summary"
+              },
+              {
+                "value": "detail",
+                "text": "detail (per call site)"
+              }
+            ]
+          }
+        ]
       },
       {
         "id": "jfrStartFlight",
         "text": "Start Flight Recorder",
-        "value": "-XX:StartFlightRecording=duration=60s,filename=recording.jfr",
+        "value": "-XX:StartFlightRecording=duration={jfrDuration},filename={jfrFile}",
         "tooltip": "Start JFR recording on JVM startup",
-        "minVersion": 11
+        "minVersion": 11,
+        "params": [
+          {
+            "id": "jfrDuration",
+            "text": "Duration",
+            "type": "duration",
+            "default": "60s"
+          },
+          {
+            "id": "jfrFile",
+            "text": "Recording file",
+            "type": "path",
+            "allowPattern": false,
+            "default": "recording.jfr",
+            "help": "The folder must already exist, or the JVM will not start."
+          }
+        ]
       },
       {
         "id": "enableCDS",
         "text": "Use AppCDS Archive",
-        "value": "-XX:SharedArchiveFile=app.jsa",
+        "value": "-XX:SharedArchiveFile={cdsArchive}",
         "tooltip": "Use an AppCDS archive to improve startup time (create one first with -XX:ArchiveClassesAtExit=app.jsa on JDK 13+)",
-        "minVersion": 10
+        "minVersion": 10,
+        "params": [
+          {
+            "id": "cdsArchive",
+            "text": "Archive file",
+            "type": "path",
+            "default": "app.jsa"
+          }
+        ]
       }
     ]
   },
@@ -323,7 +404,10 @@
             "value": "-XX:ShenandoahGCMode=",
             "tooltip": "Set Shenandoah GC mode. Generational mode is experimental in JDK 24 and production-ready in JDK 25+",
             "choices": [
-              { "value": "satb", "text": "satb (snapshot-at-the-beginning, default)" },
+              {
+                "value": "satb",
+                "text": "satb (snapshot-at-the-beginning, default)"
+              },
               {
                 "value": "generational",
                 "text": "generational",

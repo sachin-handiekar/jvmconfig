@@ -88,8 +88,32 @@ test("fits a phone screen without sideways scrolling", async ({ page }) => {
   await page.getByText("Import and check existing flags").click();
   await page.getByLabel(/Paste a java command/).fill("-XX:CMSInitiatingOccupancyFraction=70");
   await expect(page.getByText("Won't start", { exact: true })).toBeVisible();
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBe(0);
+
+  const overflow = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+  for (const tab of await page.getByRole("tab").all()) {
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    // Checked options show their longest text and their editable values.
+    for (const box of await page.getByRole("tabpanel").getByRole("checkbox").all()) {
+      await box.check();
+    }
+    expect(await overflow(), await tab.innerText()).toBe(0);
+  }
+});
+
+test("edits the values of a checked option", async ({ page }) => {
+  await open(page);
+  await page.getByRole("tab", { name: "Debugging" }).click();
+  await page.getByRole("checkbox", { name: /Start Flight Recorder/ }).click();
+  await page.getByLabel("Duration", { exact: true }).fill("5m");
+  await page.getByLabel("Recording file").fill("/tmp/app.jfr");
+  const jfr = (d: string) => `-XX:StartFlightRecording=duration=${d},filename=/tmp/app.jfr`;
+  await expect(output(page)).toHaveText(`-XX:+UseG1GC ${jfr("5m")}`);
+
+  await page.getByLabel("Duration", { exact: true }).fill("5");
+  await expect(page.getByRole("alert")).toContainText("Using 60s instead.");
+  await expect(output(page)).toHaveText(`-XX:+UseG1GC ${jfr("60s")}`);
 });

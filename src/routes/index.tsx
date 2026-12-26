@@ -25,8 +25,12 @@ import {
   isCollectorAvailable,
   isInVersionRange,
   isValidValue,
+  renderOption,
   DEFAULT_VENDOR,
   type GcSubOption,
+  type JvmFlagOption,
+  type OptionParam,
+  type ValueSpec,
   type OptionGroup,
   type JvmState,
 } from "@/lib/jvm";
@@ -243,7 +247,7 @@ function Index() {
 
             {/* Vendor + Version */}
             <Card title="Runtime" icon={<Cpu className="h-4 w-4" />}>
-              <div className="grid sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label="JVM Vendor" htmlFor="jvmVendor">
                   <Select
                     value={state.JVMVendor || DEFAULT_VENDOR}
@@ -321,7 +325,7 @@ function Index() {
                       <div className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
                         Container-aware sizing (JDK 10+)
                       </div>
-                      <div className="grid sm:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <Field
                           label="Initial RAM %"
                           htmlFor="initialRAMPercentage"
@@ -410,7 +414,7 @@ function Index() {
                         <div className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
                           {gc.optionsTitle || `${gc.text} options`}
                         </div>
-                        <div className="grid sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {gc.options
                             .filter((o) => isInVersionRange(o, baseVersion))
                             .map((opt) => (
@@ -437,7 +441,7 @@ function Index() {
                                     state={state}
                                     set={set}
                                     placeholder={opt.type === "size" ? "e.g. 8m" : "value"}
-                                    error={subOptionError(opt)}
+                                    error={valueError(opt)}
                                     describedBy={opt.tooltip && `${opt.id}-help`}
                                   />
                                 )}
@@ -653,6 +657,7 @@ function ValidatedInput({
   set,
   placeholder,
   error,
+  fallback = "Not included in the output.",
   label,
   describedBy,
 }: {
@@ -661,6 +666,8 @@ function ValidatedInput({
   set: (k: string, v: unknown) => void;
   placeholder: string;
   error: string;
+  /** What the output uses while the value is invalid. */
+  fallback?: string;
   /** Accessible name, for inputs without their own visible label. */
   label?: string;
   describedBy?: string;
@@ -683,15 +690,20 @@ function ValidatedInput({
       />
       {invalid && (
         <p id={`${field}-error`} className="mt-1 text-xs text-destructive" role="alert">
-          {error} Not included in the output.
+          {error} {fallback}
         </p>
       )}
     </div>
   );
 }
 
-function subOptionError(opt: GcSubOption): string {
+function valueError(opt: ValueSpec): string {
   if (opt.type === "size") return "Enter a size with a unit, e.g. 8m or 2g.";
+  if (opt.type === "duration") return "Enter a time with a unit, e.g. 60s, 5m or 1h.";
+  if (opt.type === "path") {
+    const patterns = opt.allowPattern === false ? "" : ", plus %p (process id) and %t (time)";
+    return `Use only letters, digits and / . _ -${patterns}.`;
+  }
   if (opt.max !== undefined) return `Enter a whole number from ${opt.min ?? 0} to ${opt.max}.`;
   return `Enter a whole number, ${opt.min ?? 0} or more.`;
 }
@@ -803,33 +815,94 @@ const CheckGrid = memo(function CheckGrid({
     );
   }
   return (
-    <div className="grid sm:grid-cols-2 gap-2">
-      {items.map((c) => {
-        const effectiveValue =
-          c.minVersion && baseVersion < c.minVersion && c.legacyValue ? c.legacyValue : c.value;
-        return (
-          <label
-            key={c.id}
-            className="group flex items-start gap-3 rounded-lg border border-border/60 bg-muted/20 hover:bg-muted/40 hover:border-primary/40 focus-within:ring-2 focus-within:ring-primary/50 focus-within:border-primary/60 transition p-3 cursor-pointer"
-            title={c.tooltip}
-          >
-            <Checkbox
-              checked={!!state[c.id]}
-              onCheckedChange={(v) => set(c.id, !!v)}
-              className="mt-0.5"
-            />
-            <div className="min-w-0">
-              <div className="text-sm font-medium leading-snug">{c.text}</div>
-              <div className="text-[11px] font-mono text-muted-foreground truncate mt-0.5">
-                {effectiveValue}
-              </div>
-            </div>
-          </label>
-        );
-      })}
+    <div className="grid grid-cols-1 sm:grid-cols-2 items-start gap-2">
+      {items.map((c) => (
+        <CheckCard key={c.id} option={c} state={state} set={set} baseVersion={baseVersion} />
+      ))}
     </div>
   );
 });
+
+function CheckCard({
+  option,
+  state,
+  set,
+  baseVersion,
+}: {
+  option: JvmFlagOption;
+  state: JvmState;
+  set: (k: string, v: string | boolean) => void;
+  baseVersion: number;
+}) {
+  const checked = !!state[option.id];
+  return (
+    <div className="rounded-lg border border-border/60 bg-muted/20 hover:border-primary/40 focus-within:border-primary/60 transition">
+      <label
+        className="flex items-start gap-3 rounded-lg hover:bg-muted/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/50 transition p-3 cursor-pointer"
+        title={option.tooltip}
+      >
+        <Checkbox
+          checked={checked}
+          onCheckedChange={(v) => set(option.id, !!v)}
+          className="mt-0.5"
+        />
+        <div className="min-w-0">
+          <div className="text-sm font-medium leading-snug">{option.text}</div>
+          <div className="text-[11px] font-mono text-muted-foreground truncate mt-0.5">
+            {renderOption(option, state, baseVersion)}
+          </div>
+        </div>
+      </label>
+      {checked && option.params && (
+        <div className="space-y-3 px-3 pb-3">
+          {option.params.map((param) => (
+            <ParamField key={param.id} param={param} state={state} set={set} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ParamField({
+  param,
+  state,
+  set,
+}: {
+  param: OptionParam;
+  state: JvmState;
+  set: (k: string, v: string | boolean) => void;
+}) {
+  const helpId = `${param.id}-help`;
+  return (
+    <Field label={param.text} htmlFor={param.id} help={param.help} helpId={helpId}>
+      {param.choices ? (
+        <Select value={state[param.id] || param.default} onValueChange={(v) => set(param.id, v)}>
+          <SelectTrigger id={param.id}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {param.choices.map((c) => (
+              <SelectItem key={c.value} value={c.value}>
+                {c.text}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <ValidatedInput
+          field={param.id}
+          state={state}
+          set={set as (k: string, v: unknown) => void}
+          placeholder={param.default ?? "JVM default"}
+          error={valueError(param)}
+          fallback={param.default && `Using ${param.default} instead.`}
+          describedBy={param.help && helpId}
+        />
+      )}
+    </Field>
+  );
+}
 
 const CheckRow = memo(function CheckRow({
   id,

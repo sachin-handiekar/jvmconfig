@@ -8,7 +8,32 @@ import { z } from "zod";
 import _rawData from "@/data/jvm-data.json";
 
 /** Data model types for jvm-data.json */
+/** How a typed value is validated and described. */
+export interface ValueSpec {
+  /** Accepted input: an integer, a size (8m), a duration (60s) or a file path. */
+  type?: "number" | "size" | "duration" | "path";
+  /** For `type: "path"`: false if %p and %t stop some JDKs from starting. */
+  allowPattern?: boolean;
+  /** Inclusive bounds for `type: "number"`. */
+  min?: number;
+  max?: number;
+  /** Fixed set of accepted values; rendered as a dropdown. */
+  choices?: GcSubOptionChoice[];
+}
+
+/** An editable part of a checkbox option, written as {id} in its value. */
+export interface OptionParam extends ValueSpec {
+  id: string;
+  text: string;
+  help?: string;
+  /** Used while the field is empty. Required unless `append` is set. */
+  default?: string;
+  /** Instead of filling a placeholder, add this argument when the field is set. */
+  append?: string;
+}
+
 export interface JvmFlagOption {
+  params?: OptionParam[];
   id: string;
   text: string;
   value: string;
@@ -31,7 +56,7 @@ export interface GcSubOptionChoice {
   unlockUntil?: number;
 }
 
-export interface GcSubOption {
+export interface GcSubOption extends ValueSpec {
   id: string;
   text: string;
   value: string;
@@ -39,13 +64,6 @@ export interface GcSubOption {
   minVersion?: number;
   maxVersion?: number;
   unlock?: UnlockKind;
-  /** Accepted input: a plain integer, or a size with a k/m/g suffix. */
-  type?: "number" | "size";
-  /** Inclusive bounds for `type: "number"`. */
-  min?: number;
-  max?: number;
-  /** Fixed set of accepted values; rendered as a dropdown. */
-  choices?: GcSubOptionChoice[];
 }
 
 export interface GarbageCollectorDef {
@@ -182,10 +200,20 @@ function asEnum(values: string[]) {
   return z.enum(values as [string, ...string[]]);
 }
 
-function subOptionValidator(option: GcSubOption): z.ZodType {
-  if (isToggleOption(option.value)) return z.boolean();
+// The characters every JDK accepts in -Xloggc, the strictest user of paths. That
+// also rules out shell syntax, and the ":" and "," that separate -Xlog and
+// StartFlightRecording settings. HotSpot expands %p (process id) and %t (time).
+const plainPath = z.string().regex(/^[A-Za-z0-9_./][A-Za-z0-9_./-]{0,254}$/);
+const patternPath = z
+  .string()
+  .max(255)
+  .regex(/^(?!-)(?:[A-Za-z0-9_./-]|%[pt])+$/);
+
+function valueValidator(option: ValueSpec): z.ZodType {
   if (option.choices) return asEnum(option.choices.map((c) => c.value));
   if (option.type === "size") return z.string().regex(/^[1-9]\d{0,6}[kmgKMG]$/);
+  if (option.type === "duration") return z.string().regex(/^[1-9]\d{0,5}[smhd]$/);
+  if (option.type === "path") return option.allowPattern === false ? plainPath : patternPath;
   if (option.type === "number") {
     const { min = 0, max = Infinity } = option;
     return z
@@ -213,10 +241,13 @@ const stateValidators: Record<string, z.ZodType> = {
 };
 for (const option of [...data.debugging.children, ...data.performance.children]) {
   stateValidators[option.id] = z.boolean();
+  for (const param of option.params ?? []) stateValidators[param.id] = valueValidator(param);
 }
 for (const gcDef of data.garbageCollector.children) {
   for (const option of gcDef.options ?? []) {
-    stateValidators[option.id] = subOptionValidator(option);
+    stateValidators[option.id] = isToggleOption(option.value)
+      ? z.boolean()
+      : valueValidator(option);
   }
 }
 
@@ -253,6 +284,22 @@ export function decodeState(raw: string | null): JvmState | null {
 
 export function parseBaseVersion(v: string): number {
   return parseInt(v.split(/[\s/]/)[0], 10);
+}
+
+/** The option's arguments for this JDK, with its editable parts filled in. */
+export function renderOption(option: JvmFlagOption, state: JvmState, baseVersion: number): string {
+  const isLegacy = !!option.minVersion && baseVersion < option.minVersion;
+  let rendered = (isLegacy && option.legacyValue) || option.value;
+  for (const param of option.params ?? []) {
+    const value = state[param.id];
+    const valid = value && isValidValue(param.id, value);
+    if (!param.append) {
+      rendered = rendered.replaceAll(`{${param.id}}`, () => (valid ? value : param.default));
+    } else if (valid) {
+      rendered += ` ${param.append}${value}`;
+    }
+  }
+  return rendered;
 }
 
 /**
@@ -320,11 +367,8 @@ export function buildFlags(rawState: JvmState): string {
     group.children.forEach((c) => {
       if (!state[c.id]) return;
       if (c.maxVersion && baseVersion > c.maxVersion) return;
-      if (c.minVersion && baseVersion < c.minVersion) {
-        if (c.legacyValue) parts.push(c.legacyValue);
-        return;
-      }
-      parts.push(c.value);
+      if (c.minVersion && baseVersion < c.minVersion && !c.legacyValue) return;
+      parts.push(renderOption(c, state, baseVersion));
     });
   };
   visit(data.debugging);

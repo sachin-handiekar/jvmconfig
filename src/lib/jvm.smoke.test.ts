@@ -20,8 +20,8 @@ import {
   isInVersionRange,
   isToggleOption,
   parseBaseVersion,
-  type GcSubOption,
   type JvmState,
+  type ValueSpec,
 } from "./jvm";
 
 const major = Number(process.env.JVM_SMOKE_JDK);
@@ -31,10 +31,14 @@ if (process.env.JVM_SMOKE_JDK && !JDKVersion) {
   throw new Error(`JVM_SMOKE_JDK=${process.env.JVM_SMOKE_JDK} is not a version the app offers`);
 }
 
-function sampleValues(option: GcSubOption): (string | boolean)[] {
-  if (isToggleOption(option.value)) return [true];
+function sampleValues(option: ValueSpec & { value?: string }): (string | boolean)[] {
+  if (option.value && isToggleOption(option.value)) return [true];
   if (option.choices) return option.choices.map((c) => c.value);
   if (option.type === "size") return ["8m"];
+  if (option.type === "duration") return ["1s", "2h", "1d"];
+  if (option.type === "path") {
+    return ["./sub.dir_1-x", ...(option.allowPattern === false ? [] : ["custom-%p-%t.out"])];
+  }
   const bounds = [option.min, option.max].filter((n) => n !== undefined);
   return ["10", ...bounds.map(String)];
 }
@@ -57,6 +61,11 @@ for (const gc of data.garbageCollector.children) {
 }
 for (const option of [...data.debugging.children, ...data.performance.children]) {
   cases.push({ [option.id]: true });
+  for (const param of option.params ?? []) {
+    for (const value of sampleValues(param)) {
+      cases.push({ [option.id]: true, [param.id]: value });
+    }
+  }
 }
 for (const { value } of data.additional.children) {
   if (value !== "") cases.push({ additional: value });

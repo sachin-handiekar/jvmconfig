@@ -4,7 +4,7 @@
  * contributions get checked against JVM reality.
  */
 import { describe, it, expect } from "vitest";
-import { data, isToggleOption } from "./jvm";
+import { data, isToggleOption, isValidValue } from "./jvm";
 
 const allData = JSON.stringify(data);
 const gcById = Object.fromEntries(data.garbageCollector.children.map((c) => [c.id, c]));
@@ -69,6 +69,17 @@ describe("option gating and unlock requirements", () => {
 });
 
 describe("structural invariants", () => {
+  it("editable parts match the placeholders in each spelling, with valid defaults", () => {
+    for (const c of [...data.debugging.children, ...data.performance.children]) {
+      const filled = (c.params ?? []).filter((p) => !p.append);
+      for (const spelling of [c.value, c.legacyValue].filter((s) => s !== undefined)) {
+        const used = [...spelling.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+        expect(used.sort(), c.id).toEqual(filled.map((p) => p.id).sort());
+      }
+      for (const p of filled) expect(isValidValue(p.id, p.default), p.id).toBe(true);
+    }
+  });
+
   it("collector selection flags never appear as debugging/performance checkboxes", () => {
     const gcFlags = new Set(
       Object.entries(data.configuration)
@@ -102,6 +113,9 @@ describe("structural invariants", () => {
       ...data.debugging.children.map((c) => c.id),
       ...data.performance.children.map((c) => c.id),
       ...gcSubOptions.map((o) => o.id),
+      ...[...data.debugging.children, ...data.performance.children].flatMap((c) =>
+        (c.params ?? []).map((p) => p.id),
+      ),
     ];
     expect(new Set(ids).size).toBe(ids.length);
   });
