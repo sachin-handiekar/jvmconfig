@@ -196,6 +196,8 @@ describe.skipIf(!JDKVersion)(`generated flags boot JDK ${major}`, () => {
     it.for([...lost, ...others])("%s", (arg, { skip }) => {
       const [{ verdict }] = importFlags(arg, { JDKVersion: JDKVersion! }, table).args;
       const { status, output } = run([arg, "-version"]);
+      // Only ARM builds know this flag, so x86 rejects it where ARM ignores it.
+      if (arg === "-XX:+NearCpool" && process.arch !== "arm64") skip();
       // A few retired flags are only recognised on Linux, which the table describes.
       if (process.platform !== "linux" && verdict === "ignored" && status !== 0) skip();
       expect(status === 0 ? "starts" : "fatal", output).toBe(
