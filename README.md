@@ -124,6 +124,8 @@ An option can have **editable values**: write `{name}` in its `value` and descri
 
 The import check reads **`src/data/hotspot-flags.json`**, generated from real JVMs. After adding a JDK version, rebuild it with `node scripts/build-flag-table.mjs 8=/path/to/jdk8 11=/path/to/jdk11 …`, listing every version the app offers.
 
+The picture shown for shared links is **`public/preview.png`**. To change it, edit and run `scripts/build-preview-image.mjs`.
+
 > **Want to add a flag?** In most cases you only need to edit `jvm-data.json` — no component changes required.
 
 ## 🤝 Contributing
