@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import hotspotFlags from "@/data/hotspot-flags.json";
 import { importFlags, type FlagTable } from "./import";
 import { OUTPUT_FORMATS, renderFormat } from "./formats";
+import { applyPreset, PRESETS } from "./presets";
 import {
   buildFlags,
   data,
@@ -70,6 +71,8 @@ for (const option of [...data.debugging.children, ...data.performance.children])
 for (const { value } of data.additional.children) {
   if (value !== "") cases.push({ additional: value });
 }
+
+if (JDKVersion) cases.push(...PRESETS.map((p) => applyPreset(p, { JDKVersion })));
 
 // Every checkbox at once, with each collector and all of its options.
 const everyCheckbox = Object.fromEntries(

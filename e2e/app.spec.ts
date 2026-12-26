@@ -117,3 +117,21 @@ test("edits the values of a checked option", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("Using 60s instead.");
   await expect(output(page)).toHaveText(`-XX:+UseG1GC ${jfr("60s")}`);
 });
+
+test("applies a preset, and undoes it", async ({ page }) => {
+  await open(page, link({ JDKVersion: "25 (LTS)", maxHeapSize: "512" }));
+  const preset = page.getByRole("button", { name: "Low latency" });
+  await preset.click();
+  await expect(preset).toHaveAttribute("aria-pressed", "true");
+  await expect(output(page)).toContainText("-XX:+UseZGC");
+  await expect(output(page)).not.toContainText("-Xmx512m");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(output(page)).toHaveText("-Xmx512m -XX:+UseG1GC");
+  await expect(preset).toHaveAttribute("aria-pressed", "false");
+
+  // Undo would discard later edits, so it goes away once there are any.
+  await preset.click();
+  await page.getByRole("group", { name: "Heap Size" }).getByLabel("Maximum").fill("2048");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeHidden();
+});
