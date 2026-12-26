@@ -19,6 +19,7 @@ import {
   decodeState,
   parseBaseVersion,
   buildFlags,
+  shellQuote,
   isToggleOption,
   isCollectorAvailable,
   isInVersionRange,
@@ -51,7 +52,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "A modern visual configurator for JVM flags: heap, garbage collector, debugging and performance tuning across JDK 8 through 26.",
+          "A modern visual configurator for JVM flags: heap, garbage collector, debugging and performance tuning across JDK 8 through 27.",
       },
       {
         name: "keywords",
@@ -61,13 +62,13 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "JVM Options Configurator" },
       {
         property: "og:description",
-        content: "Build tuned JVM flags visually across JDK 8 through 26.",
+        content: "Build tuned JVM flags visually across JDK 8 through 27.",
       },
       { property: "og:url", content: "https://jvmconfig.in/" },
       { name: "twitter:title", content: "JVM Options Configurator" },
       {
         name: "twitter:description",
-        content: "Build tuned JVM flags visually across JDK 8 through 26.",
+        content: "Build tuned JVM flags visually across JDK 8 through 27.",
       },
     ],
     links: [{ rel: "canonical", href: "https://jvmconfig.in/" }],
@@ -79,7 +80,7 @@ export const Route = createFileRoute("/")({
           "@type": "WebApplication",
           name: "JVM Options Configurator",
           description:
-            "A modern visual configurator for JVM flags: heap, garbage collector, debugging and performance tuning across JDK 8 through 26.",
+            "A modern visual configurator for JVM flags: heap, garbage collector, debugging and performance tuning across JDK 8 through 27.",
           url: "https://jvmconfig.in/",
           applicationCategory: "DeveloperApplication",
           operatingSystem: "Any",
@@ -101,7 +102,10 @@ function Index() {
   const isFirstSync = useRef(true);
 
   const set = useCallback((k: string, v: unknown) => setState((s) => ({ ...s, [k]: v })), []);
-  const flags = useMemo(() => buildFlags(state), [state]);
+  const [quoteForShell, setQuoteForShell] = useState(true);
+  const rawFlags = useMemo(() => buildFlags(state), [state]);
+  const quotedFlags = useMemo(() => shellQuote(rawFlags), [rawFlags]);
+  const flags = quoteForShell ? quotedFlags : rawFlags;
   const baseVersion = parseBaseVersion(state.JDKVersion);
 
   const tokens = useMemo(() => flags.split(" ").filter(Boolean), [flags]);
@@ -167,7 +171,7 @@ function Index() {
             </div>
             <div className="leading-tight">
               <div className="text-sm font-semibold tracking-tight">JVM Configurator</div>
-              <div className="text-xs text-muted-foreground font-mono">v2 · jdk 8 → 26</div>
+              <div className="text-xs text-muted-foreground font-mono">v2 · jdk 8 → 27</div>
             </div>
           </div>
           <div className="hidden sm:flex items-center gap-2">
@@ -211,7 +215,7 @@ function Index() {
           </h1>
           <p className="mt-4 text-muted-foreground text-base sm:text-lg">
             Configure heap, garbage collector, debugging and performance options for JDK 8 through
-            26 — and copy the result straight into your run script.
+            27 — and copy the result straight into your run script.
           </p>
         </section>
 
@@ -477,7 +481,7 @@ function Index() {
               <pre className="px-4 py-4 text-[13px] leading-relaxed font-mono text-foreground/90 max-h-[420px] overflow-auto whitespace-pre-wrap break-all">
                 {tokens.map((tok, i) => (
                   <span key={i}>
-                    <span className={tok.startsWith("-") ? "text-primary" : "text-foreground/85"}>
+                    <span className={/^'?-/.test(tok) ? "text-primary" : "text-foreground/85"}>
                       {tok}
                     </span>{" "}
                   </span>
@@ -486,6 +490,18 @@ function Index() {
               <div className="sr-only" aria-live="polite" aria-atomic="true">
                 {copied ? "JVM flags copied to clipboard" : ""}
               </div>
+              {quotedFlags !== rawFlags && (
+                <label className="flex items-start gap-2 px-4 py-3 border-t border-border/60 cursor-pointer">
+                  <Checkbox
+                    checked={quoteForShell}
+                    onCheckedChange={(v) => setQuoteForShell(!!v)}
+                    className="mt-0.5"
+                  />
+                  <span className="text-xs text-muted-foreground">
+                    Quote for shell. Turn off when pasting into a variable such as JAVA_OPTS.
+                  </span>
+                </label>
+              )}
               <div className="grid grid-cols-2 gap-2 p-3 border-t border-border/60 bg-muted/20">
                 <Button onClick={copy} className="gap-2" title="Copy (⌘/Ctrl + Shift + C)">
                   {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}

@@ -4,6 +4,7 @@ import {
   encodeState,
   decodeState,
   parseBaseVersion,
+  shellQuote,
   DEFAULT_STATE,
   type JvmState,
 } from "./jvm";
@@ -361,5 +362,17 @@ describe("buildFlags — malformed values are never emitted", () => {
     { g1gcRegionSize: "big" },
   ])("drops G1 sub-option %o", (bad) => {
     expect(flags({ JDKVersion: "21 (LTS)", garbageCollector: "g1", ...bad })).toBe("-XX:+UseG1GC");
+  });
+});
+
+describe("shellQuote", () => {
+  it("quotes only the arguments a shell would expand", () => {
+    expect(shellQuote("-Xmx4g -Xlog:gc* -XX:+UseG1GC -XX:ErrorFile=hs_err_%p.log")).toBe(
+      "-Xmx4g '-Xlog:gc*' -XX:+UseG1GC -XX:ErrorFile=hs_err_%p.log",
+    );
+  });
+
+  it("leaves empty output empty", () => {
+    expect(shellQuote("")).toBe("");
   });
 });

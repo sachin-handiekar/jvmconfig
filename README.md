@@ -2,7 +2,7 @@
 
 # ☕ jvmConfig
 
-### A modern, visual configurator for JVM flags — heap, garbage collector, debugging & performance tuning across **JDK 8 → 26**.
+### A modern, visual configurator for JVM flags — heap, garbage collector, debugging & performance tuning across **JDK 8 → 27**.
 
 [![Live](https://img.shields.io/badge/live-jvmconfig.in-ea580c?style=flat-square&logo=netlify&logoColor=white)](https://jvmconfig.in)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
@@ -30,11 +30,12 @@ Version-incompatible options are **hidden automatically** based on the JDK you s
 ## 🚀 Features
 
 - **🎛️ Visual flag builder** — configure heap, metaspace/perm gen, GC, debugging and performance options without grep-ing the docs.
-- **🧬 JDK-aware** — supports **JDK 8, 11, 17, 21, 25 (LTS)** and interim releases **22, 23, 24, 26**; incompatible flags are filtered out per version.
+- **🧬 JDK-aware** — supports **JDK 8, 11, 17, 21, 25 (LTS)** and interim releases **22, 23, 24, 26, 27**; incompatible flags are filtered out per version.
 - **♻️ Garbage collectors** — G1, ZGC (incl. generational), Shenandoah, Parallel, Serial, Epsilon and CMS, with collector-specific sub-options; experimental collectors automatically get `-XX:+UnlockExperimentalVMOptions`, and vendor-unavailable collectors (e.g. Shenandoah on Oracle JDK) are hidden.
 - **📦 Container-aware** — `-XX:MaxRAMPercentage` / `InitialRAMPercentage` / `ActiveProcessorCount` for sizing the JVM from container limits (JDK 10+).
 - **⚡ Live output** — the flag string updates as you type, with an argument count and syntax highlighting.
 - **🔗 Shareable configs** — your selection is encoded into the URL (`?c=…`), so you can bookmark or share a tuned config.
+- **🐚 Shell-safe output** — arguments such as `-Xlog:gc*` are quoted so they paste cleanly into zsh; switch quoting off for `JAVA_OPTS`-style variables.
 - **📋 Copy & download** — one-click copy (`⌘/Ctrl + Shift + C`) or download as `jvm-config.txt`.
 - **🌗 Light / dark / system theme** — with no flash of the wrong theme on load.
 - **📱 Responsive & accessible** — keyboard shortcuts, ARIA live regions, and a mobile-friendly layout.
