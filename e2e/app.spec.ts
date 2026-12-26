@@ -135,3 +135,23 @@ test("applies a preset, and undoes it", async ({ page }) => {
   await page.getByRole("group", { name: "Heap Size" }).getByLabel("Maximum").fill("2048");
   await expect(page.getByRole("button", { name: "Undo" })).toBeHidden();
 });
+
+test("shared links have a large preview image", async ({ page }) => {
+  const html = await (await page.request.get(link({ maxHeapSize: "512" }))).text();
+  const tag = (name: string) =>
+    [...html.matchAll(new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)"`, "g"))].map(
+      (m) => m[1],
+    );
+  expect(tag("twitter:card")).toEqual(["summary_large_image"]);
+  expect(tag("twitter:image")).toEqual(tag("og:image"));
+
+  const [url] = tag("og:image");
+  const image = await page.request.get(new URL(url).pathname);
+  expect(image.headers()["content-type"]).toBe("image/png");
+  // A PNG stores its width and height at bytes 16 and 20.
+  const png = await image.body();
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)].map(String)).toEqual([
+    ...tag("og:image:width"),
+    ...tag("og:image:height"),
+  ]);
+});

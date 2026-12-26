@@ -12,6 +12,9 @@ import type { ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { ThemeProvider } from "@/components/theme-provider";
 
+const PREVIEW_ALT =
+  "jvmconfig.in: Build your JVM flags without grep-ing the docs, above a sample of four flags.";
+
 const themeScript = `
   (function() {
     const theme = localStorage.getItem('jvm-theme') || 'system';
@@ -95,7 +98,15 @@ export const Route = createRootRoute({
       },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "JVM Options Configurator" },
-      { name: "twitter:card", content: "summary" },
+      // Sites need an absolute URL here. Drawn by scripts/build-preview-image.mjs.
+      { property: "og:image", content: "https://jvmconfig.in/preview.png" },
+      { property: "og:image:type", content: "image/png" },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: PREVIEW_ALT },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: "https://jvmconfig.in/preview.png" },
+      { name: "twitter:image:alt", content: PREVIEW_ALT },
     ],
     links: [
       {
