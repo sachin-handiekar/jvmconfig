@@ -102,9 +102,12 @@ jvmconfig/
 │   │   └── theme-toggle.tsx
 │   ├── routes/
 │   │   ├── __root.tsx         # Root layout, <head>, error & 404 boundaries
-│   │   ├── index.tsx          # Main configurator UI + flag-building logic
+│   │   ├── index.tsx          # Main configurator UI
 │   │   └── sitemap[.]xml.ts   # Dynamic sitemap
-│   ├── lib/                   # Utilities & helpers
+│   ├── lib/
+│   │   ├── jvm.ts             # Flag building, validation, share links
+│   │   ├── import.ts          # Import & upgrade check
+│   │   └── formats.ts         # Output formats
 │   ├── router.tsx             # Router setup
 │   └── styles.css             # Tailwind entry + theme tokens
 ├── public/                    # Static assets (robots.txt, …)
@@ -114,7 +117,7 @@ jvmconfig/
 
 ## 🔧 How It Works
 
-All flag definitions live in **`src/data/jvm-data.json`** — vendors, JDK versions, garbage collectors, and option groups, each annotated with optional `minVersion` / `maxVersion` (and `legacyValue` for pre-JDK 9 syntax). The UI in `src/routes/index.tsx` reads this data, filters options against the selected JDK, and assembles the final argument string in `buildFlags()`.
+All flag definitions live in **`src/data/jvm-data.json`** — vendors, JDK versions, garbage collectors, and option groups, each annotated with optional `minVersion` / `maxVersion` (and `legacyValue` for pre-JDK 9 syntax). The UI in `src/routes/index.tsx` shows the options the selected JDK supports, and `buildFlags()` in `src/lib/jvm.ts` assembles the final argument string.
 
 An option can have **editable values**: write `{name}` in its `value` and describe it under `params`. The form fields, validation, share links and import all follow from that.
 
