@@ -352,3 +352,37 @@ export function shellQuote(flags: string): string {
     .map((arg) => (/^[\w@%+=:,./-]*$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`))
     .join(" ");
 }
+
+const UNIT_BYTES: Record<string, number> = { k: 1024, m: 1024 ** 2, g: 1024 ** 3 };
+
+/** Problems between individually valid options that stop the JVM from starting. */
+export function getWarnings(state: JvmState): string[] {
+  const heapBytes = (key: string) =>
+    state[key] && isValidValue(key, state[key])
+      ? Number(state[key]) * (UNIT_BYTES[state.heapSizeSelect] ?? 1)
+      : undefined;
+  const min = heapBytes("minHeapSize");
+  const max = heapBytes("maxHeapSize");
+  const warnings: string[] = [];
+
+  if (min !== undefined && max !== undefined && min > max) {
+    warnings.push(
+      "Initial heap (-Xms) is larger than max heap (-Xmx), so the JVM will refuse to start.",
+    );
+  }
+
+  const baseVersion = parseBaseVersion(state.JDKVersion || "8");
+  const softMaxOption = availableCollector(state)?.options?.find(
+    (o) => o.id === "zgcSoftMaxHeapSize" && isInVersionRange(o, baseVersion),
+  );
+  const softMax = state.zgcSoftMaxHeapSize;
+  if (softMaxOption && max !== undefined && softMax && isValidValue(softMaxOption.id, softMax)) {
+    const bytes = parseInt(softMax, 10) * UNIT_BYTES[softMax.slice(-1).toLowerCase()];
+    if (bytes > max) {
+      warnings.push(
+        "Soft max heap (-XX:SoftMaxHeapSize) is larger than max heap (-Xmx), so the JVM will refuse to start.",
+      );
+    }
+  }
+  return warnings;
+}

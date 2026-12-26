@@ -35,8 +35,8 @@ Version-incompatible options are **hidden automatically** based on the JDK you s
 - **📦 Container-aware** — `-XX:MaxRAMPercentage` / `InitialRAMPercentage` / `ActiveProcessorCount` for sizing the JVM from container limits (JDK 10+).
 - **⚡ Live output** — the flag string updates as you type, with an argument count and syntax highlighting.
 - **🔗 Shareable configs** — your selection is encoded into the URL (`?c=…`), so you can bookmark or share a tuned config.
-- **🐚 Shell-safe output** — arguments such as `-Xlog:gc*` are quoted so they paste cleanly into zsh; switch quoting off for `JAVA_OPTS`-style variables.
-- **📋 Copy & download** — one-click copy (`⌘/Ctrl + Shift + C`) or download as `jvm-config.txt`.
+- **🐚 Ready-to-paste formats** — command line (quoted for zsh/bash), plain `JAVA_OPTS`, `JAVA_TOOL_OPTIONS`, Dockerfile, Kubernetes YAML and `@argfile`.
+- **📋 Copy & download** — one-click copy (`⌘/Ctrl + Shift + C`) or download in the selected format.
 - **🌗 Light / dark / system theme** — with no flash of the wrong theme on load.
 - **📱 Responsive & accessible** — keyboard shortcuts, ARIA live regions, and a mobile-friendly layout.
 
