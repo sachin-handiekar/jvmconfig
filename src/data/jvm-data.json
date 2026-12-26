@@ -237,18 +237,23 @@
             "id": "g1gcMaxGCPauseTime",
             "text": "Set Max. GC pause time ",
             "value": "-XX:MaxGCPauseMillis=",
+            "type": "number",
+            "min": 1,
             "tooltip": "Sets a target for the maximum GC pause time. This is a soft goal, and the JVM will make its best effort to achieve it."
           },
           {
             "id": "g1gcInitiatingHeapOccupancyPercent",
             "text": "Initiating Heap Occupancy Percent",
             "value": "-XX:InitiatingHeapOccupancyPercent=",
+            "type": "number",
+            "max": 100,
             "tooltip": "Percentage of the (entire) heap occupancy to start a concurrent GC cycle. Default value is 45."
           },
           {
             "id": "g1gcRegionSize",
             "text": "G1 Region Size",
             "value": "-XX:G1HeapRegionSize=",
+            "type": "size",
             "tooltip": "Size of G1 regions. Default value is based on heap size.",
             "minVersion": 9
           },
@@ -256,6 +261,8 @@
             "id": "g1gcReservePercent",
             "text": "G1 Reserve Percent",
             "value": "-XX:G1ReservePercent=",
+            "type": "number",
+            "max": 50,
             "tooltip": "Sets the amount of heap that is reserved to handle promotion failure.",
             "minVersion": 9
           }
@@ -272,6 +279,7 @@
             "id": "zgcSoftMaxHeapSize",
             "text": "Soft Max Heap Size",
             "value": "-XX:SoftMaxHeapSize=",
+            "type": "size",
             "tooltip": "Soft heap limit ZGC tries to stay under (e.g. 2g); the collector works harder before exceeding it",
             "minVersion": 13
           },
@@ -279,6 +287,7 @@
             "id": "zgcUncommitDelay",
             "text": "Uncommit Delay (seconds)",
             "value": "-XX:ZUncommitDelay=",
+            "type": "number",
             "tooltip": "Delay in seconds before unused heap memory is returned to the operating system",
             "minVersion": 13
           },
@@ -311,12 +320,29 @@
             "id": "shenandoahGCMode",
             "text": "Shenandoah GC Mode",
             "value": "-XX:ShenandoahGCMode=",
-            "tooltip": "Set Shenandoah GC mode (passive,adaptive,aggressive,generational). Generational mode is production-ready in JDK 25+"
+            "tooltip": "Set Shenandoah GC mode. Generational mode is experimental in JDK 24 and production-ready in JDK 25+",
+            "choices": [
+              { "value": "satb", "text": "satb (snapshot-at-the-beginning, default)" },
+              {
+                "value": "generational",
+                "text": "generational",
+                "minVersion": 24,
+                "unlock": "experimental",
+                "unlockUntil": 24
+              },
+              {
+                "value": "passive",
+                "text": "passive (stop-the-world, diagnostic)",
+                "unlock": "diagnostic"
+              }
+            ]
           },
           {
             "id": "shenandoahGuaranteedGCInterval",
             "text": "Guaranteed GC Interval",
             "value": "-XX:ShenandoahGuaranteedGCInterval=",
+            "type": "number",
+            "unlock": "experimental",
             "tooltip": "Time between guaranteed GC cycles (in milliseconds)"
           }
         ]
@@ -326,6 +352,7 @@
   "additional": {
     "id": "additional",
     "text": "Hashcode algorithm",
+    "experimentalSince": 11,
     "children": [
       {
         "id": "default",

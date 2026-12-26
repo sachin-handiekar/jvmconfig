@@ -178,11 +178,19 @@ describe("buildFlags — debugging / performance gating", () => {
 
 describe("buildFlags — hashcode algorithm", () => {
   it("emits the selected algorithm", () => {
-    expect(flags({ JDKVersion: "21 (LTS)", additional: 5 })).toBe("-XX:hashCode=5");
+    expect(flags({ JDKVersion: "21 (LTS)", additional: 5 })).toBe(
+      "-XX:+UnlockExperimentalVMOptions -XX:hashCode=5",
+    );
+  });
+
+  it("needs no unlock on JDK 8, where hashCode is a product flag", () => {
+    expect(flags({ JDKVersion: "8", additional: 5 })).toBe("-XX:hashCode=5");
   });
 
   it("emits algorithm 0 (falsy-but-valid value is not dropped)", () => {
-    expect(flags({ JDKVersion: "21 (LTS)", additional: 0 })).toBe("-XX:hashCode=0");
+    expect(flags({ JDKVersion: "21 (LTS)", additional: 0 })).toBe(
+      "-XX:+UnlockExperimentalVMOptions -XX:hashCode=0",
+    );
   });
 
   it("omits the flag when no algorithm is chosen", () => {
@@ -299,5 +307,59 @@ describe("buildFlags — container-aware sizing", () => {
     expect(decodeState(encodeRaw({ activeProcessorCount: "2" }))).toEqual({
       activeProcessorCount: "2",
     });
+  });
+});
+
+describe("buildFlags — Shenandoah sub-options", () => {
+  const shenandoah = (JDKVersion: string, extra: JvmState) =>
+    flags({ JDKVersion, garbageCollector: "shenandoah", ...extra });
+
+  it("unlocks the experimental guaranteed GC interval", () => {
+    expect(shenandoah("21 (LTS)", { shenandoahGuaranteedGCInterval: "1000" })).toBe(
+      "-XX:+UnlockExperimentalVMOptions -XX:+UseShenandoahGC -XX:ShenandoahGuaranteedGCInterval=1000",
+    );
+  });
+
+  it("gates generational mode: absent on 21, experimental on 24, production on 25", () => {
+    const mode = { shenandoahGCMode: "generational" };
+    expect(shenandoah("21 (LTS)", mode)).toBe("-XX:+UseShenandoahGC");
+    expect(shenandoah("24", mode)).toBe(
+      "-XX:+UnlockExperimentalVMOptions -XX:+UseShenandoahGC -XX:ShenandoahGCMode=generational",
+    );
+    expect(shenandoah("25 (LTS)", mode)).toBe(
+      "-XX:+UseShenandoahGC -XX:ShenandoahGCMode=generational",
+    );
+  });
+
+  it("emits the diagnostic unlock once when passive mode and PrintAssembly both need it", () => {
+    expect(shenandoah("21 (LTS)", { shenandoahGCMode: "passive", printAssembly: true })).toBe(
+      "-XX:+UnlockDiagnosticVMOptions -XX:+UseShenandoahGC -XX:ShenandoahGCMode=passive -XX:+PrintAssembly",
+    );
+  });
+
+  it("rejects heuristics names, which are not modes", () => {
+    expect(shenandoah("21 (LTS)", { shenandoahGCMode: "adaptive" })).toBe("-XX:+UseShenandoahGC");
+    expect(decodeState(encodeRaw({ shenandoahGCMode: "aggressive" }))).toEqual({});
+  });
+});
+
+describe("buildFlags — malformed values are never emitted", () => {
+  it.each([
+    { maxHeapSize: "4g", heapSizeSelect: "m" },
+    { maxMetaSpace: "abc", metaSpaceSelect: "m" },
+    { maxRAMPercentage: "150" },
+    { activeProcessorCount: "two" },
+  ])("drops %o", (bad) => {
+    expect(flags({ JDKVersion: "21 (LTS)", ...bad })).toBe("");
+  });
+
+  it.each([
+    { g1gcMaxGCPauseTime: "200ms" },
+    { g1gcMaxGCPauseTime: "0" },
+    { g1gcInitiatingHeapOccupancyPercent: "101" },
+    { g1gcReservePercent: "51" },
+    { g1gcRegionSize: "big" },
+  ])("drops G1 sub-option %o", (bad) => {
+    expect(flags({ JDKVersion: "21 (LTS)", garbageCollector: "g1", ...bad })).toBe("-XX:+UseG1GC");
   });
 });

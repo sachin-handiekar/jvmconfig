@@ -30,3 +30,32 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  jvm-smoke:
+    name: Flags boot JDK ${{ matrix.jdk }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep in sync with JDKVersion in src/data/jvm-data.json
+        jdk: [8, 11, 17, 21, 22, 23, 24, 25, 26]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.jdk }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Boot a real JVM with every generated flag
+        run: npx vitest run src/lib/jvm.smoke.test.ts
+        env:
+          JVM_SMOKE_JDK: ${{ matrix.jdk }}
