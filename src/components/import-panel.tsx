@@ -2,16 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { FileInput } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { VERDICTS } from "@/components/verdicts";
 import { importFlags, type FlagTable, type Verdict } from "@/lib/import";
 import { parseBaseVersion, type JvmState } from "@/lib/jvm";
 
-const VERDICTS: Record<Verdict, { label: string; className: string }> = {
-  fatal: { label: "Won't start", className: "bg-destructive text-destructive-foreground" },
-  ignored: { label: "Ignored", className: "bg-muted text-foreground" },
-  deprecated: { label: "Deprecated", className: "bg-muted text-foreground" },
-  unknown: { label: "Not checked", className: "bg-muted text-foreground" },
-  ok: { label: "OK", className: "bg-primary/15 text-primary" },
-};
 const ORDER = Object.keys(VERDICTS) as Verdict[];
 
 /** Paste existing flags, see how the selected JDK treats each, and load them into the form. */

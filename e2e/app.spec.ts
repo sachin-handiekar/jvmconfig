@@ -155,3 +155,47 @@ test("shared links have a large preview image", async ({ page }) => {
     ...tag("og:image:height"),
   ]);
 });
+
+test("guides are in the sitemap, render on the server and fit a phone", async ({ page }) => {
+  const sitemap = await (await page.request.get("/sitemap.xml")).text();
+  const paths = [...sitemap.matchAll(/<loc>https:\/\/jvmconfig\.in(\/guides\/[^<]+)/g)].map(
+    (m) => m[1],
+  );
+  expect(paths.length).toBeGreaterThan(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const titles = new Set<string>();
+  for (const path of paths) {
+    const html = await (await page.request.get(path)).text();
+    expect(html).toContain(`<link rel="canonical" href="https://jvmconfig.in${path}"/>`);
+    expect(html.match(/property="og:url"/g)).toHaveLength(1);
+    expect(html).toContain("<h1");
+    titles.add(html.match(/<title>([^<]+)/)![1]);
+    await page.goto(path);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, path).toBe(0);
+    // A short flag must stay on one line, not split after its dash.
+    const split = await page
+      .locator("[data-token]")
+      .evaluateAll((tokens) =>
+        tokens
+          .filter((t) => t.textContent!.length < 30 && t.getBoundingClientRect().height > 30)
+          .map((t) => t.textContent),
+      );
+    expect(split, path).toEqual([]);
+  }
+  expect(titles.size).toBe(paths.length);
+  expect((await page.request.get("/guides/no-such-guide")).status()).toBe(404);
+});
+
+test("a guide's example opens in the configurator", async ({ page }) => {
+  await open(page);
+  await page.getByRole("link", { name: /G1 or ZGC/ }).click();
+  const example = page.getByRole("figure").filter({ hasText: "ZGC on JDK 21" });
+  const flags = await example.locator("pre").innerText();
+  await example.getByRole("link", { name: "Open in the configurator" }).click();
+  await expect(page).toHaveURL(/\/\?c=/);
+  await expect(output(page)).toHaveText(flags);
+});

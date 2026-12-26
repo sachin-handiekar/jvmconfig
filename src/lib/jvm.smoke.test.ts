@@ -14,6 +14,7 @@ import hotspotFlags from "@/data/hotspot-flags.json";
 import { importFlags, type FlagTable } from "./import";
 import { OUTPUT_FORMATS, renderFormat } from "./formats";
 import { applyPreset, PRESETS } from "./presets";
+import { GUIDES } from "./guides";
 import {
   buildFlags,
   data,
@@ -72,6 +73,10 @@ for (const { value } of data.additional.children) {
   if (value !== "") cases.push({ additional: value });
 }
 
+for (const block of GUIDES.flatMap((g) => g.sections.flatMap((s) => s.blocks))) {
+  if (typeof block === "string" || !("example" in block)) continue;
+  if (block.example.state.JDKVersion === JDKVersion) cases.push(block.example.state);
+}
 if (JDKVersion) cases.push(...PRESETS.map((p) => applyPreset(p, { JDKVersion })));
 
 // Every checkbox at once, with each collector and all of its options.

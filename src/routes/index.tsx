@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 
+import { GuideLinks } from "@/components/guide-links";
 import { ImportPanel } from "@/components/import-panel";
 import { PresetPicker } from "@/components/preset-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -576,6 +577,10 @@ function Index() {
               to copy.
             </p>
           </aside>
+        </div>
+
+        <div className="mt-16 border-t border-border/60 pt-10">
+          <GuideLinks heading="Guides" />
         </div>
       </div>
     </main>
