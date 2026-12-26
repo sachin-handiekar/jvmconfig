@@ -21,7 +21,10 @@ import {
   buildFlags,
   isToggleOption,
   isCollectorAvailable,
+  isInVersionRange,
+  isValidValue,
   DEFAULT_VENDOR,
+  type GcSubOption,
   type OptionGroup,
   type JvmState,
 } from "@/lib/jvm";
@@ -284,6 +287,8 @@ function Index() {
                   />
                   {state.minHeapSize &&
                     state.maxHeapSize &&
+                    isValidValue("minHeapSize", state.minHeapSize) &&
+                    isValidValue("maxHeapSize", state.maxHeapSize) &&
                     Number(state.minHeapSize) > Number(state.maxHeapSize) && (
                       <p className="text-xs text-destructive" role="alert">
                         Initial heap (-Xms) is larger than max heap (-Xmx) — the JVM will refuse to
@@ -305,27 +310,30 @@ function Index() {
                       </div>
                       <div className="grid sm:grid-cols-3 gap-3">
                         <Field label="Initial RAM %" hint="-XX:InitialRAMPercentage=">
-                          <Input
-                            value={state.initialRAMPercentage || ""}
-                            onChange={(e) => set("initialRAMPercentage", e.target.value)}
+                          <ValidatedInput
+                            field="initialRAMPercentage"
+                            state={state}
+                            set={set}
                             placeholder="e.g. 25.0"
-                            className="font-mono"
+                            error="Enter a percentage from 0 to 100."
                           />
                         </Field>
                         <Field label="Max RAM %" hint="-XX:MaxRAMPercentage=">
-                          <Input
-                            value={state.maxRAMPercentage || ""}
-                            onChange={(e) => set("maxRAMPercentage", e.target.value)}
+                          <ValidatedInput
+                            field="maxRAMPercentage"
+                            state={state}
+                            set={set}
                             placeholder="e.g. 75.0"
-                            className="font-mono"
+                            error="Enter a percentage from 0 to 100."
                           />
                         </Field>
                         <Field label="CPU count" hint="-XX:ActiveProcessorCount=">
-                          <Input
-                            value={state.activeProcessorCount || ""}
-                            onChange={(e) => set("activeProcessorCount", e.target.value)}
+                          <ValidatedInput
+                            field="activeProcessorCount"
+                            state={state}
+                            set={set}
                             placeholder="e.g. 2"
-                            className="font-mono"
+                            error="Enter a whole number."
                           />
                         </Field>
                       </div>
@@ -375,21 +383,25 @@ function Index() {
                         </div>
                         <div className="grid sm:grid-cols-2 gap-3">
                           {gc.options
-                            .filter(
-                              (o) =>
-                                (!o.minVersion || baseVersion >= o.minVersion) &&
-                                (!o.maxVersion || baseVersion <= o.maxVersion),
-                            )
+                            .filter((o) => isInVersionRange(o, baseVersion))
                             .map((opt) => (
                               <Field key={opt.id} label={opt.text} hint={opt.value}>
                                 {isToggleOption(opt.value) ? (
                                   <CheckRow id={opt.id} label="Enable" state={state} set={set} />
+                                ) : opt.choices ? (
+                                  <ChoiceSelect
+                                    option={opt}
+                                    value={state[opt.id]}
+                                    onChange={(v) => set(opt.id, v)}
+                                    baseVersion={baseVersion}
+                                  />
                                 ) : (
-                                  <Input
-                                    value={state[opt.id] || ""}
-                                    onChange={(e) => set(opt.id, e.target.value)}
-                                    placeholder="value"
-                                    className="font-mono"
+                                  <ValidatedInput
+                                    field={opt.id}
+                                    state={state}
+                                    set={set}
+                                    placeholder={opt.type === "size" ? "e.g. 8m" : "value"}
+                                    error={subOptionError(opt)}
                                   />
                                 )}
                               </Field>
@@ -546,6 +558,78 @@ function Field({
   );
 }
 
+/** Text input that explains why a malformed value is missing from the output. */
+function ValidatedInput({
+  field,
+  state,
+  set,
+  placeholder,
+  error,
+}: {
+  field: string;
+  state: JvmState;
+  set: (k: string, v: unknown) => void;
+  placeholder: string;
+  error: string;
+}) {
+  const value = state[field] || "";
+  const invalid = value !== "" && !isValidValue(field, value);
+  return (
+    <div className="min-w-0">
+      <Input
+        value={value}
+        onChange={(e) => set(field, e.target.value.trim())}
+        placeholder={placeholder}
+        className={invalid ? "font-mono border-destructive" : "font-mono"}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? `${field}-error` : undefined}
+      />
+      {invalid && (
+        <p id={`${field}-error`} className="mt-1 text-xs text-destructive" role="alert">
+          {error} Not included in the output.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function subOptionError(opt: GcSubOption): string {
+  if (opt.type === "size") return "Enter a size with a unit, e.g. 8m or 2g.";
+  if (opt.max !== undefined) return `Enter a whole number from ${opt.min ?? 0} to ${opt.max}.`;
+  return `Enter a whole number, ${opt.min ?? 0} or more.`;
+}
+
+function ChoiceSelect({
+  option,
+  value,
+  onChange,
+  baseVersion,
+}: {
+  option: GcSubOption;
+  value: string | undefined;
+  onChange: (v: string) => void;
+  baseVersion: number;
+}) {
+  const choices = (option.choices ?? []).filter((c) => isInVersionRange(c, baseVersion));
+  // A choice the selected JDK lacks is not emitted, so show it as unset.
+  const selected = choices.some((c) => c.value === value) ? value : "__default";
+  return (
+    <Select value={selected} onValueChange={(v) => onChange(v === "__default" ? "" : v)}>
+      <SelectTrigger>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="__default">JVM default</SelectItem>
+        {choices.map((c) => (
+          <SelectItem key={c.value} value={c.value}>
+            {c.text}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 function MemoryRow({
   label,
   minKey,
@@ -564,17 +648,19 @@ function MemoryRow({
   return (
     <Field label={label}>
       <div className="grid grid-cols-[1fr_1fr_110px] gap-2">
-        <Input
+        <ValidatedInput
+          field={minKey}
+          state={state}
+          set={set}
           placeholder="min"
-          className="font-mono"
-          value={state[minKey] || ""}
-          onChange={(e) => set(minKey, e.target.value)}
+          error="Whole numbers only; pick the unit on the right."
         />
-        <Input
+        <ValidatedInput
+          field={maxKey}
+          state={state}
+          set={set}
           placeholder="max"
-          className="font-mono"
-          value={state[maxKey] || ""}
-          onChange={(e) => set(maxKey, e.target.value)}
+          error="Whole numbers only; pick the unit on the right."
         />
         <Select value={state[unitKey] || ""} onValueChange={(v) => set(unitKey, v)}>
           <SelectTrigger>

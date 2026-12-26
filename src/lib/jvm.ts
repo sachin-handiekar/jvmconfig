@@ -18,6 +18,19 @@ export interface JvmFlagOption {
   maxVersion?: number;
 }
 
+/** Unlock flag HotSpot demands before it accepts an experimental/diagnostic option. */
+export type UnlockKind = "experimental" | "diagnostic";
+
+export interface GcSubOptionChoice {
+  value: string;
+  text: string;
+  minVersion?: number;
+  maxVersion?: number;
+  unlock?: UnlockKind;
+  /** Highest JDK where `unlock` is still needed (omit when it always is). */
+  unlockUntil?: number;
+}
+
 export interface GcSubOption {
   id: string;
   text: string;
@@ -25,6 +38,14 @@ export interface GcSubOption {
   tooltip?: string;
   minVersion?: number;
   maxVersion?: number;
+  unlock?: UnlockKind;
+  /** Accepted input: a plain integer, or a size with a k/m/g suffix. */
+  type?: "number" | "size";
+  /** Inclusive bounds for `type: "number"`. */
+  min?: number;
+  max?: number;
+  /** Fixed set of accepted values; rendered as a dropdown. */
+  choices?: GcSubOptionChoice[];
 }
 
 export interface GarbageCollectorDef {
@@ -69,6 +90,8 @@ export interface JvmData {
   additional: {
     id: string;
     text: string;
+    /** First JDK where -XX:hashCode needs -XX:+UnlockExperimentalVMOptions. */
+    experimentalSince: number;
     children: { id: string; value: string | number; text: string }[];
   };
   configuration: Record<string, string>;
@@ -100,7 +123,20 @@ export function isToggleOption(value: string): boolean {
   return !value.endsWith("=");
 }
 
-const UNLOCK_EXPERIMENTAL = "-XX:+UnlockExperimentalVMOptions";
+const UNLOCK_FLAGS: Record<UnlockKind, string> = {
+  experimental: "-XX:+UnlockExperimentalVMOptions",
+  diagnostic: "-XX:+UnlockDiagnosticVMOptions",
+};
+
+export function isInVersionRange(
+  range: { minVersion?: number; maxVersion?: number },
+  baseVersion: number,
+): boolean {
+  return (
+    (!range.minVersion || baseVersion >= range.minVersion) &&
+    (!range.maxVersion || baseVersion <= range.maxVersion)
+  );
+}
 
 // --- URL state encoding -----------------------------------------------------
 // Base64 of UTF-8 JSON. Byte-compatible with the legacy
@@ -132,6 +168,20 @@ function asEnum(values: string[]) {
   return z.enum(values as [string, ...string[]]);
 }
 
+function subOptionValidator(option: GcSubOption): z.ZodType {
+  if (isToggleOption(option.value)) return z.boolean();
+  if (option.choices) return asEnum(option.choices.map((c) => c.value));
+  if (option.type === "size") return z.string().regex(/^[1-9]\d{0,6}[kmgKMG]$/);
+  if (option.type === "number") {
+    const { min = 0, max = Infinity } = option;
+    return z
+      .string()
+      .regex(/^\d{1,9}$/)
+      .refine((v) => Number(v) >= min && Number(v) <= max);
+  }
+  return optionText;
+}
+
 const stateValidators: Record<string, z.ZodType> = {
   JDKVersion: asEnum(data.JDKVersion.children.map((c) => c.value)),
   JVMVendor: asEnum(data.JVMVendor.children.map((c) => c.value)),
@@ -152,8 +202,13 @@ for (const option of [...data.debugging.children, ...data.performance.children])
 }
 for (const gcDef of data.garbageCollector.children) {
   for (const option of gcDef.options ?? []) {
-    stateValidators[option.id] = isToggleOption(option.value) ? z.boolean() : optionText;
+    stateValidators[option.id] = subOptionValidator(option);
   }
+}
+
+/** Whether a non-empty value for `key` is one the JVM can accept. */
+export function isValidValue(key: string, value: unknown): boolean {
+  return stateValidators[key]?.safeParse(value).success ?? false;
 }
 
 export function encodeState(state: JvmState): string {
@@ -177,8 +232,7 @@ export function decodeState(raw: string | null): JvmState | null {
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
   const clean: JvmState = {};
   for (const [k, v] of Object.entries(parsed)) {
-    const validator = stateValidators[k];
-    if (validator && validator.safeParse(v).success) clean[k] = v;
+    if (isValidValue(k, v)) clean[k] = v;
   }
   return clean;
 }
@@ -187,10 +241,21 @@ export function parseBaseVersion(v: string): number {
   return parseInt(v.split(/[\s/]/)[0], 10);
 }
 
-export function buildFlags(state: JvmState): string {
-  const baseVersion = parseBaseVersion(state.JDKVersion || "8");
+/**
+ * Assemble the argument string. Malformed values (e.g. "4g" typed into a field
+ * that has its own unit selector) are left out: emitting them would produce a
+ * command line the JVM refuses to start with.
+ */
+export function buildFlags(rawState: JvmState): string {
+  const baseVersion = parseBaseVersion(rawState.JDKVersion || "8");
+  const state: JvmState = Object.fromEntries(
+    Object.entries(rawState).filter(([k, v]) => k === "JDKVersion" || isValidValue(k, v)),
+  );
 
   const parts: string[] = [];
+  // HotSpot requires unlock flags to precede the options they unlock, so they
+  // are collected separately and emitted first.
+  const unlocks = new Set<string>();
 
   if (state.minHeapSize)
     parts.push(cfg.minHeapSize + state.minHeapSize + (state.heapSizeSelect || ""));
@@ -217,22 +282,25 @@ export function buildFlags(state: JvmState): string {
   if (gc && gc !== "default") {
     const gcDef = data.garbageCollector.children.find((c) => c.id === gc);
     if (gcDef && isCollectorAvailable(gcDef, state.JVMVendor)) {
-      const versionOk =
-        (!gcDef.minVersion || baseVersion >= gcDef.minVersion) &&
-        (!gcDef.maxVersion || baseVersion <= gcDef.maxVersion);
-      if (versionOk) {
+      if (isInVersionRange(gcDef, baseVersion)) {
         if (
           gcDef.experimental ||
           (gcDef.experimentalUntil && baseVersion <= gcDef.experimentalUntil)
         ) {
-          parts.push(UNLOCK_EXPERIMENTAL);
+          unlocks.add(UNLOCK_FLAGS.experimental);
         }
         if (cfg[gc]) parts.push(cfg[gc]);
         (gcDef.options || []).forEach((opt) => {
           const val = state[opt.id];
           if (!val) return;
-          if (opt.minVersion && baseVersion < opt.minVersion) return;
-          if (opt.maxVersion && baseVersion > opt.maxVersion) return;
+          if (!isInVersionRange(opt, baseVersion)) return;
+          const choice = opt.choices?.find((c) => c.value === val);
+          if (choice) {
+            if (!isInVersionRange(choice, baseVersion)) return;
+            if (choice.unlock && baseVersion <= (choice.unlockUntil ?? Infinity))
+              unlocks.add(UNLOCK_FLAGS[choice.unlock]);
+          }
+          if (opt.unlock) unlocks.add(UNLOCK_FLAGS[opt.unlock]);
           if (typeof val === "boolean") parts.push(opt.value);
           else parts.push(opt.value + val);
         });
@@ -257,10 +325,13 @@ export function buildFlags(state: JvmState): string {
   visit(data.performance);
 
   if (state.additional !== "" && state.additional !== undefined && state.additional !== null) {
+    if (baseVersion >= data.additional.experimentalSince) unlocks.add(UNLOCK_FLAGS.experimental);
     parts.push(cfg.hashCodeAlgo + state.additional);
   }
 
   // De-duplicate: several options can map to the same modern flag
-  // (e.g. both safepoint-timing checkboxes emit -Xlog:safepoint on JDK 9+).
-  return [...new Set(parts.filter(Boolean))].join(" ");
+  // (e.g. both safepoint-timing checkboxes emit -Xlog:safepoint on JDK 9+), and
+  // some values bundle an unlock flag that may already have been emitted.
+  const args = [...unlocks, ...parts].flatMap((p) => p.split(" "));
+  return [...new Set(args.filter(Boolean))].join(" ");
 }
