@@ -53,6 +53,7 @@ import { GuideLinks } from "@/components/guide-links";
 import { ImportPanel } from "@/components/import-panel";
 import { MobileBar } from "@/components/mobile-bar";
 import { PresetPicker } from "@/components/preset-picker";
+import { SiteFooter } from "@/components/site-footer";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export const Route = createFileRoute("/")({
@@ -589,6 +590,7 @@ function Index() {
         <div className="mt-16 border-t border-border/60 pt-10">
           <GuideLinks heading="Guides" />
         </div>
+        <SiteFooter />
       </div>
       <MobileBar
         outputRef={outputRef}

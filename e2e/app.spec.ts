@@ -248,3 +248,20 @@ test("editing does not move the page", async ({ page }) => {
   await page.reload();
   await expect(output(page)).toContainText("-XX:+PrintAssembly");
 });
+
+test("every kind of page links to Netlify and to the fork page", async ({ page }) => {
+  for (const path of ["/", "/guides/jdk-21-jvm-flags"]) {
+    await page.goto(path);
+    const netlify = page.getByRole("link", { name: "Built with Netlify" });
+    await expect(netlify).toHaveAttribute("href", "https://www.netlify.com");
+    const badge = netlify.getByRole("img");
+    await badge.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => badge.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(page.getByRole("link", { name: "Fork me on GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/sachin-handiekar/jvmconfig/fork",
+    );
+  }
+});
