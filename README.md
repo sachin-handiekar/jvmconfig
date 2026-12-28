@@ -139,6 +139,8 @@ Contributions are welcome! To add or correct a JVM option:
 3. Run `npm run lint` and `npm test` (the data-contract tests check flags against HotSpot facts) and verify locally with `npm run dev`.
 4. Commit and open a Pull Request.
 
+Please note that this project has a [Code of Conduct](CODE_OF_CONDUCT.md). By taking part, you agree to follow it.
+
 ## 📄 License
 
 Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for details.
