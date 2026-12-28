@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { Coffee } from "lucide-react";
 import { GuideBlock } from "@/components/guide-content";
 import { GuideLinks } from "@/components/guide-links";
+import { SiteFooter } from "@/components/site-footer";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { findGuide } from "@/lib/guides";
 
@@ -60,6 +61,7 @@ function GuidePage() {
         <div className="mt-16 border-t border-border/60 pt-10">
           <GuideLinks heading="More guides" exclude={guide.slug} />
         </div>
+        <SiteFooter />
       </main>
     </>
   );
